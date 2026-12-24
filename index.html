@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한글 문서 뷰어</title>
+<meta name="claude:search" content="광고 없이 HWP와 HWPX(한글) 문서를 휴대폰에서 바로 여는 뷰어입니다. 파일을 고르면 기기 안에서만 읽어 PC 원본과 같은 쪽 크기와 표 배치로 보여 주고, 쪽을 화면 폭에 맞춰 줄여 확대해 볼 수 있습니다. 글만 흘려 보기, 문서 안 찾기, 텍스트 복사를 할 수 있습니다. 한컴 뷰어나 문서 열람 앱을 대신하는 간단한 웹 뷰어입니다.">
+<style>
+@font-face{font-family:"Noto Sans KR";font-weight:400;font-display:swap;src:url(fonts/NotoSansKR-Regular.woff2) format("woff2")}
+@font-face{font-family:"Noto Sans KR";font-weight:700 900;font-display:swap;src:url(fonts/NotoSansKR-Bold.woff2) format("woff2")}
+@font-face{font-family:"Noto Serif KR";font-weight:400;font-display:swap;src:url(fonts/NotoSerifKR-Regular.woff2) format("woff2")}
+@font-face{font-family:"Noto Serif KR";font-weight:700 900;font-display:swap;src:url(fonts/NotoSerifKR-Bold.woff2) format("woff2")}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#2348c9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="한글 뷰어">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>window.__hwpWebFonts = true;</script>
+<style id="appCss">
+/* VOICE: a quiet, dependable utility; no chrome beyond what reading needs.
+   IDEA: a sheet of paper laid on a desk; the app is the desk, the document is the paper.
+   PICTURE: empty state shows a stack of HWP/HWPX sheets; once open, the document page itself.
+   COLOUR and TYPE: one royal-blue band, warm grey desk, white paper in both themes; Noto Sans KR.
+   LAYOUT: band with title and one big open button, then the paper column up to 820px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#e9e7e1,#14161b);--ink:light-dark(#1b1d22,#e9eaee);--mut:light-dark(#5d6068,#a3a7b2);
+ --band:light-dark(#2348c9,#1c3596);--bandInk:#fff;--acc:#ffb020;--paper:#fff;--paperInk:#1b1d22;
+ --line:light-dark(#d4d1c8,#2b2f38);--bar:light-dark(rgba(233,231,225,.92),rgba(20,22,27,.92))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+.band{background:var(--band);color:var(--bandInk);padding:clamp(22px,4vw,48px) max(5vw,16px) clamp(26px,4vw,52px)}
+.hero{max-width:1000px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(16px,4vw,48px);align-items:center}
+h1{font-size:clamp(32px,7vw,50px);line-height:1.05;margin:0 0 12px;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.lede{margin:0 0 22px;font-size:17px;max-width:30em;opacity:.92}
+.open{display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 26px;border:0;border-radius:14px;background:#fff;color:#16297a;font-weight:800;font-size:18px;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.open:active{transform:translateY(2px);box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.open:focus-visible,.tb button:focus-visible,.find input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{margin:16px 0 0;font-size:14px;opacity:.85;display:flex;gap:8px;align-items:flex-start}
+.note svg{flex:none;margin-top:3px}
+.art{width:100%;height:auto;max-height:300px}
+.drop .band{outline:4px dashed var(--acc);outline-offset:-12px}
+.info{max-width:1000px;margin:0 auto;padding:clamp(24px,4vw,40px) max(5vw,16px) 48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.info h2{font-size:16px;margin:0 0 6px}.info p{margin:0;color:var(--mut);font-size:15px}
+.info div{border-top:3px solid var(--band);padding-top:12px}
+/* reading view */
+.tb{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.tbin{max-width:880px;margin:0 auto;display:flex;align-items:center;gap:6px;padding:6px max(3vw,8px)}
+.fname{flex:1;font-weight:700;font-size:15px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;padding:4px 0 4px 4px}
+.tb button{min-width:44px;height:44px;border:0;border-radius:10px;background:transparent;cursor:pointer;display:inline-grid;place-items:center;font-weight:700;font-size:15px;padding:0 8px}
+.tb button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.tb button[aria-pressed=true]{background:color-mix(in srgb,var(--band) 22%,transparent)}
+.find{display:none;max-width:880px;margin:0 auto;padding:0 max(3vw,8px) 8px;gap:6px;align-items:center}
+.find.on{display:flex}
+.find input{flex:1;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:var(--paperInk);font-size:16px}
+.cnt{font-size:14px;color:var(--mut);min-width:4.5em;text-align:center;white-space:nowrap}
+.wrap{padding:12px 8px 96px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.doc{zoom:var(--z,1);width:max-content;margin:0 auto}
+.doc .body{position:relative;z-index:1}
+.doc.reflow{width:auto;min-width:0;max-width:880px}
+.doc .page{background:#fff;color:#000;margin:0 auto 18px;position:relative;box-sizing:border-box;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.18),0 12px 30px -14px rgba(0,0,0,.45);font:13.33px/1.6 "Noto Sans KR",sans-serif;text-align:left}
+.doc p{margin:0;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;tab-size:4}
+.doc .abs,.doc .hf,.doc .pn{position:absolute}
+.doc .behind{opacity:.999}
+.doc .pn{font-size:12px;color:#000}
+.doc table.t{border-collapse:collapse;table-layout:fixed;margin:0}
+.doc td{box-sizing:border-box;overflow:hidden}
+.doc .ib{display:inline-block;vertical-align:bottom;text-indent:0;text-align:left}
+.doc .obj{text-indent:0}
+.doc img.pic{display:inline-block;vertical-align:bottom}
+.doc .ph{display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:#777;background:#f1f0ec;border:1px dashed #c9c5bb;padding:1px 6px}
+.doc code.eq{font-size:.95em;background:#f3f1ec;border-radius:3px;padding:0 4px;white-space:pre-wrap}
+.doc .cap{margin-bottom:2px}
+.doc sup.fn a{color:#2348c9;text-decoration:none;font-weight:700}
+.doc .notes h2{font-size:16px;margin:0 0 .5em}.doc .notes ol{margin:0;padding-left:1.4em}
+.doc mark{background:#ffe066;color:inherit;border-radius:2px}
+.doc mark.cur{background:#ff9f1c;outline:2px solid #ff9f1c}
+/* 텍스트 우선 mode: same content, flowed to the screen width */
+.doc.reflow .page{width:auto!important;min-height:0!important;padding:18px 16px!important;margin:0 0 2px;box-shadow:none;border-radius:0}
+.doc.reflow .abs{position:static!important;width:auto!important;height:auto!important;margin:.4em 0}
+.doc.reflow .hf,.doc.reflow .pn{display:none}
+.doc.reflow table.t{width:100%!important;table-layout:auto}.doc.reflow col{width:auto!important}
+.doc.reflow td{height:auto!important}
+.doc.reflow .obj{margin-left:0!important;width:auto!important;max-width:100%;overflow-x:auto}
+.doc.reflow .ib{width:auto!important;max-width:100%}
+.doc.reflow img.pic{max-width:100%;height:auto!important}
+.doc.reflow p{padding-left:0!important;padding-right:0!important;letter-spacing:normal!important}
+.tbin.row2{padding:0 8px 6px;justify-content:space-between;flex-wrap:wrap;row-gap:6px}
+.zoom{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tb .zoom button{border-radius:0;min-width:42px;padding:0 6px;font-size:20px}
+.tb .zoom .zl{min-width:54px;font-size:14px;font-variant-numeric:tabular-nums;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tb .seg button{border-radius:0;font-size:14px;padding:0 9px;white-space:nowrap}
+.tb .seg button+button{border-left:1px solid var(--line)}
+.tb .seg button[aria-pressed=true]{background:var(--band);color:#fff}
+.state{max-width:560px;margin:40px auto;padding:0 20px;text-align:center}
+.state h2{font-size:22px;margin:0 0 8px}.state p{color:var(--mut);margin:0 0 20px}
+.spin{width:44px;height:44px;margin:0 auto 18px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--band);animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.btn2{min-height:48px;padding:0 22px;border:0;border-radius:12px;background:var(--band);color:#fff;font-weight:700;cursor:pointer}
+.top{position:fixed;right:16px;bottom:18px;width:48px;height:48px;border-radius:50%;border:0;background:var(--band);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;place-items:center;cursor:pointer;z-index:6}
+.top.on{display:grid}
+.savefab{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:8px;height:50px;padding:0 22px;border:0;border-radius:25px;background:var(--band);color:#fff;font-weight:800;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer;white-space:nowrap}
+.savefab:active{transform:translateX(-50%) translateY(1px)}
+.savefab:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1b1d22;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+.legal{max-width:1000px;margin:0 auto;padding:0 max(5vw,16px) 40px;font-size:13px;color:var(--mut)}
+.legal p{margin:0 0 6px}.legal .own{color:var(--ink);font-weight:700;margin-top:10px}
+.linkbtn{border:0;background:none;padding:6px 0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:14px;font-weight:700}
+dialog.lic{width:min(720px,100vw);max-width:100vw;max-height:100dvh;height:100dvh;margin:0 auto;padding:0;border:0;background:var(--bg);color:var(--ink)}
+dialog.lic::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
+dialog.sheet{width:min(440px,calc(100vw - 24px));margin:auto auto 12px;padding:20px 16px 12px;border:0;border-radius:18px;background:var(--bg);color:var(--ink)}
+.sheet h2{font-size:19px;margin:0 4px 2px}.sheet .sub{margin:0 4px 14px;font-size:14px;color:var(--mut)}
+.sheet button{display:flex;width:100%;align-items:center;justify-content:space-between;min-height:54px;margin:0 0 8px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--paperInk);font-size:16px;font-weight:700;cursor:pointer}
+.sheet .choice span{font-weight:400;color:#5d6068;font-size:14px}
+.sheet .cancel{justify-content:center;background:transparent;color:var(--ink);border:0}
+.lichead{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 18px;background:var(--bar);border-bottom:1px solid var(--line)}
+.lichead h2{font-size:18px;margin:0}
+.lichead button{min-width:44px;height:44px;border:0;border-radius:10px;background:transparent;font-size:24px;cursor:pointer}
+.licbody{padding:16px 18px 40px}
+.licbody h3{font-size:16px;margin:22px 0 4px}.licbody h3:first-child{margin-top:0}
+.licbody p{margin:0 0 8px;font-size:14px}
+.licbody details{margin:0 0 8px}.licbody summary{cursor:pointer;font-size:14px;color:var(--mut);padding:4px 0}
+.licbody pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;background:color-mix(in srgb,var(--ink) 6%,transparent);padding:12px;border-radius:8px;margin:6px 0 0}
+[hidden]{display:none!important}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.art{max-height:170px;order:-1}.info{grid-template-columns:minmax(0,1fr)}.lede{font-size:16px}.open{width:100%;justify-content:center}
+ .wrap{padding:8px 6px 96px}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.toast{transition:none}}
+</style>
+</head>
+<body>
+<input type="file" id="file" hidden>
+
+<main id="home">
+ <section class="band">
+  <div class="hero">
+   <div>
+    <h1>한글 문서 뷰어</h1>
+    <p class="lede">HWP와 HWPX 파일을 골라 주세요. 문단, 표, 그림을 휴대폰 화면에 맞춰 보여 드려요.</p>
+    <button class="open" id="pick" type="button">
+     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 12v6M9 15l3-3 3 3"/></svg>
+     파일 열기
+    </button>
+    <p class="note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>파일은 이 기기 안에서만 읽어요. 어디에도 올라가지 않아요.</span></p>
+   </div>
+   <svg class="art" viewBox="0 0 360 300" role="img" aria-label="겹쳐 놓은 한글 문서 종이">
+    <defs><linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs>
+    <ellipse cx="190" cy="282" rx="140" ry="12" fill="#000" opacity=".18"/>
+    <g transform="rotate(-9 150 150)"><rect x="60" y="40" width="170" height="225" rx="8" fill="#c9d4ff"/><rect x="60" y="40" width="170" height="225" rx="8" fill="none" stroke="#fff" stroke-opacity=".5"/></g>
+    <g transform="rotate(5 200 150)">
+     <rect x="110" y="30" width="180" height="238" rx="8" fill="#fff"/>
+     <rect x="110" y="30" width="180" height="16" rx="8" fill="url(#sh)" opacity=".25"/>
+     <rect x="132" y="58" width="96" height="12" rx="3" fill="#2348c9"/>
+     <g fill="#c8cbd4"><rect x="132" y="84" width="136" height="7" rx="3"/><rect x="132" y="98" width="128" height="7" rx="3"/><rect x="132" y="112" width="138" height="7" rx="3"/><rect x="132" y="126" width="90" height="7" rx="3"/></g>
+     <g fill="none" stroke="#9aa0ad" stroke-width="1.5"><rect x="132" y="146" width="136" height="54"/><path d="M132 164h136M132 182h136M177 146v54M223 146v54"/></g>
+     <rect x="177" y="146" width="46" height="18" fill="#e6ebff"/>
+     <g fill="#c8cbd4"><rect x="132" y="214" width="130" height="7" rx="3"/><rect x="132" y="228" width="110" height="7" rx="3"/></g>
+    </g>
+    <g transform="rotate(5 200 150)"><rect x="236" y="14" width="74" height="30" rx="15" fill="#ffb020"/><text x="273" y="35" text-anchor="middle" font-size="15" font-weight="800" fill="#1b1d22" font-family="Noto Sans KR,sans-serif">HWPX</text></g>
+    <g transform="rotate(-9 150 150)"><rect x="40" y="226" width="62" height="30" rx="15" fill="#fff"/><text x="71" y="247" text-anchor="middle" font-size="15" font-weight="800" fill="#2348c9" font-family="Noto Sans KR,sans-serif">HWP</text></g>
+   </svg>
+  </div>
+ </section>
+ <section class="info">
+  <div><h2>열 수 있는 파일</h2><p>한글 2002 이후의 HWP, 그리고 HWPX. 카카오톡이나 메일로 받은 파일은 보통 ‘다운로드’ 폴더에 있어요.</p></div>
+  <div><h2>보이는 것</h2><p>PC에서처럼 원본 쪽 크기 그대로: 표 칸 너비, 글꼴 크기, 줄 간격, 테두리와 칸 색, 그림, 머리말·꼬리말, 쪽 번호. 쪽 전체를 화면 폭에 맞춰 보여 주고, 손가락으로 벌려 확대할 수 있어요.</p></div>
+  <div><h2>안 되는 것</h2><p>배포용(보기 전용으로 잠근) 문서, 암호 문서, HWP 3.0. 휴대폰에 없는 글꼴은 비슷한 글꼴로 보여서 줄바꿈이 조금 다를 수 있고, 떠 있는 도형과 여러 단 편집은 위치가 대략 맞아요.</p></div>
+ </section>
+ <footer class="legal">
+  <p>본 제품은 한글과컴퓨터의 한/글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.</p>
+  <p>한글, 한/글, HWP는 한글과컴퓨터의 상표예요. 이 앱은 한글과컴퓨터에서 만든 앱이 아니에요.</p>
+  <p class="own">한글 문서 뷰어 1.8 · aisinna · © 2026 Joey</p>
+  <button type="button" class="linkbtn" id="licBtn">라이선스</button>
+ </footer>
+</main>
+<dialog class="sheet" id="saveSheet" aria-labelledby="saveTitle">
+ <h2 id="saveTitle">그림으로 저장</h2>
+ <p class="sub" id="saveSub">사진첩의 ‘한글 문서 뷰어’ 앨범에 PNG로 저장해요.</p>
+ <button type="button" class="choice" id="saveCur">지금 보는 쪽<span id="saveCurN"></span></button>
+ <button type="button" class="choice" id="saveAll">모든 쪽<span id="saveAllN"></span></button>
+ <button type="button" class="cancel" id="saveCancel">취소</button>
+</dialog>
+<dialog class="sheet" id="readySheet" aria-labelledby="readyTitle">
+ <h2 id="readyTitle">그림이 준비됐어요</h2>
+ <p class="sub" id="readySub"></p>
+ <button type="button" class="choice" id="readyShare">사진에 저장 · 공유</button>
+ <button type="button" class="choice" id="readyDown">파일로 내려받기</button>
+ <button type="button" class="cancel" id="readyClose">닫기</button>
+</dialog>
+<dialog class="lic" id="lic" aria-labelledby="licTitle">
+ <div class="lichead"><h2 id="licTitle">라이선스</h2><button type="button" id="licClose" aria-label="닫기">×</button></div>
+ <div class="licbody">
+  <h3>한글 문서 뷰어 1.8</h3>
+  <p>aisinna 브랜드의 앱이에요. 만든 사람: Joey</p>
+  <p>Copyright © 2026 Joey (aisinna). All rights reserved.<br>이 앱의 화면, 문서 해석 코드, 구성은 Joey의 저작물이에요. 아래에 적은 오픈소스와 글꼴은 각자의 라이선스를 따라요.</p>
+  <h3>한/글 문서 형식</h3>
+  <p>본 제품은 한글과컴퓨터의 한/글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다. HWPX는 국가 표준 KS X 6101(OWPML)을 따라 읽어요.</p>
+  <p>한글, 한/글, HWP는 한글과컴퓨터의 상표예요. 이 앱은 한글과컴퓨터에서 만든 앱이 아니에요.</p>
+  <h3>pako 2.1.0</h3>
+  <p>문서 안의 압축을 푸는 데 써요. MIT 라이선스, zlib에서 옮겨 온 부분은 zlib 라이선스. https://github.com/nodeca/pako</p>
+  <details><summary>MIT 라이선스 전문</summary><pre>(The MIT License)
+
+Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.</pre></details>
+  <details><summary>zlib 라이선스 전문</summary><pre>pako includes code ported from zlib, under the zlib license:
+
+(C) 1995-2013 Jean-loup Gailly and Mark Adler
+(C) 2014-2017 Vitaly Puzrin and Andrey Tupitsin
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.</pre></details>
+  <h3>Noto Sans KR · Noto Serif KR</h3>
+  <p>글꼴. SIL Open Font License 1.1. 자주 쓰는 한글·한자·기호만 남긴 부분 글꼴이에요.</p>
+  <details><summary>저작권 표시와 라이선스 전문</summary><pre>Noto Sans KR (NotoSansKR-Regular.woff2, NotoSansKR-Bold.woff2)
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+
+Noto Serif KR (NotoSerifKR-Regular.woff2, NotoSerifKR-Bold.woff2)
+Copyright 2017-2024 Adobe (http://www.adobe.com/).
+
+The fonts in this app are subsets (only common Hangul, Hanja and symbols kept).
+
+This Font Software is licensed under the SIL Open Font License,
+Version 1.1.
+
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font
+creation efforts of academic and linguistic communities, and to
+provide a free and open framework in which fonts may be shared and
+improved in partnership with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply to
+any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software
+components as distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to,
+deleting, or substituting -- in part or in whole -- any of the
+components of the Original Version, by changing formats or by porting
+the Font Software to a new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed,
+modify, redistribute, and sell modified and unmodified copies of the
+Font Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components, in
+Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the
+corresponding Copyright Holder. This restriction only applies to the
+primary font name as presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created using
+the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.</pre></details>
+ </div>
+</dialog>
+
+<div id="reader" hidden>
+ <div class="tb">
+  <div class="tbin">
+   <button type="button" id="back" aria-label="다른 파일 열기" title="다른 파일 열기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+   <div class="fname" id="fname"></div>
+   <button type="button" id="findBtn" aria-label="문서에서 찾기" aria-pressed="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button>
+  </div>
+  <div class="tbin row2">
+   <div class="zoom" role="group" aria-label="크기">
+    <button type="button" id="smaller" aria-label="작게 보기">−</button>
+    <button type="button" id="zl" class="zl" aria-label="원래 크기로" title="원래 크기로">100%</button>
+    <button type="button" id="bigger" aria-label="크게 보기">+</button>
+   </div>
+   <div class="seg" role="group" aria-label="보기 방식">
+    <button type="button" id="viewPage" aria-pressed="true" title="원본 쪽 모양 그대로 보기">한 페이지 보기</button>
+    <button type="button" id="viewText" aria-pressed="false" title="글만 화면 폭에 맞춰 흘려 보기">텍스트 우선</button>
+   </div>
+  </div>
+  <form class="find" id="find" autocomplete="off">
+   <input id="q" type="search" placeholder="문서에서 찾기" enterkeyhint="search" aria-label="찾을 말">
+   <span class="cnt" id="cnt"></span>
+   <button type="button" id="prev" aria-label="이전 찾은 곳">▲</button>
+   <button type="submit" id="next" aria-label="다음 찾은 곳">▼</button>
+   <button type="button" id="copy" aria-label="글자 전체 복사"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg></button>
+  </form>
+ </div>
+ <div class="state" id="loading" hidden><div class="spin"></div><h2>문서를 여는 중이에요</h2><p id="loadMsg"></p></div>
+ <div class="state" id="err" hidden><h2>이 파일은 열지 못했어요</h2><p id="errMsg"></p><button class="btn2" type="button" id="errPick">다른 파일 열기</button></div>
+ <div class="wrap" id="docWrap" hidden><style id="docCss"></style><article class="doc" id="doc"></article></div>
+ <button type="button" class="savefab" id="saveBtn" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>이미지 저장</button>
+</div>
+<button class="top" id="top" type="button" aria-label="맨 위로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg></button>
+<div class="toast" id="toast" role="status"></div>
+
+<script>/*! pako 2.1.0 https://github.com/nodeca/pako @license (MIT AND Zlib) */
+!function(e,t){"object"==typeof exports&&"undefined"!=typeof module?t(exports):"function"==typeof define&&define.amd?define(["exports"],t):t((e="undefined"!=typeof globalThis?globalThis:e||self).pako={})}(this,(function(e){"use strict";var t=(e,t,i,n)=>{let a=65535&e|0,r=e>>>16&65535|0,o=0;for(;0!==i;){o=i>2e3?2e3:i,i-=o;do{a=a+t[n++]|0,r=r+a|0}while(--o);a%=65521,r%=65521}return a|r<<16|0};const i=new Uint32Array((()=>{let e,t=[];for(var i=0;i<256;i++){e=i;for(var n=0;n<8;n++)e=1&e?3988292384^e>>>1:e>>>1;t[i]=e}return t})());var n=(e,t,n,a)=>{const r=i,o=a+n;e^=-1;for(let i=a;i<o;i++)e=e>>>8^r[255&(e^t[i])];return-1^e};const a=16209;var r=function(e,t){let i,n,r,o,s,l,d,f,c,h,u,w,b,m,k,_,g,p,v,x,y,E,R,A;const Z=e.state;i=e.next_in,R=e.input,n=i+(e.avail_in-5),r=e.next_out,A=e.output,o=r-(t-e.avail_out),s=r+(e.avail_out-257),l=Z.dmax,d=Z.wsize,f=Z.whave,c=Z.wnext,h=Z.window,u=Z.hold,w=Z.bits,b=Z.lencode,m=Z.distcode,k=(1<<Z.lenbits)-1,_=(1<<Z.distbits)-1;e:do{w<15&&(u+=R[i++]<<w,w+=8,u+=R[i++]<<w,w+=8),g=b[u&k];t:for(;;){if(p=g>>>24,u>>>=p,w-=p,p=g>>>16&255,0===p)A[r++]=65535&g;else{if(!(16&p)){if(0==(64&p)){g=b[(65535&g)+(u&(1<<p)-1)];continue t}if(32&p){Z.mode=16191;break e}e.msg="invalid literal/length code",Z.mode=a;break e}v=65535&g,p&=15,p&&(w<p&&(u+=R[i++]<<w,w+=8),v+=u&(1<<p)-1,u>>>=p,w-=p),w<15&&(u+=R[i++]<<w,w+=8,u+=R[i++]<<w,w+=8),g=m[u&_];i:for(;;){if(p=g>>>24,u>>>=p,w-=p,p=g>>>16&255,!(16&p)){if(0==(64&p)){g=m[(65535&g)+(u&(1<<p)-1)];continue i}e.msg="invalid distance code",Z.mode=a;break e}if(x=65535&g,p&=15,w<p&&(u+=R[i++]<<w,w+=8,w<p&&(u+=R[i++]<<w,w+=8)),x+=u&(1<<p)-1,x>l){e.msg="invalid distance too far back",Z.mode=a;break e}if(u>>>=p,w-=p,p=r-o,x>p){if(p=x-p,p>f&&Z.sane){e.msg="invalid distance too far back",Z.mode=a;break e}if(y=0,E=h,0===c){if(y+=d-p,p<v){v-=p;do{A[r++]=h[y++]}while(--p);y=r-x,E=A}}else if(c<p){if(y+=d+c-p,p-=c,p<v){v-=p;do{A[r++]=h[y++]}while(--p);if(y=0,c<v){p=c,v-=p;do{A[r++]=h[y++]}while(--p);y=r-x,E=A}}}else if(y+=c-p,p<v){v-=p;do{A[r++]=h[y++]}while(--p);y=r-x,E=A}for(;v>2;)A[r++]=E[y++],A[r++]=E[y++],A[r++]=E[y++],v-=3;v&&(A[r++]=E[y++],v>1&&(A[r++]=E[y++]))}else{y=r-x;do{A[r++]=A[y++],A[r++]=A[y++],A[r++]=A[y++],v-=3}while(v>2);v&&(A[r++]=A[y++],v>1&&(A[r++]=A[y++]))}break}}break}}while(i<n&&r<s);v=w>>3,i-=v,w-=v<<3,u&=(1<<w)-1,e.next_in=i,e.next_out=r,e.avail_in=i<n?n-i+5:5-(i-n),e.avail_out=r<s?s-r+257:257-(r-s),Z.hold=u,Z.bits=w};const o=15,s=new Uint16Array([3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258,0,0]),l=new Uint8Array([16,16,16,16,16,16,16,16,17,17,17,17,18,18,18,18,19,19,19,19,20,20,20,20,21,21,21,21,16,72,78]),d=new Uint16Array([1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577,0,0]),f=new Uint8Array([16,16,16,16,17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,25,25,26,26,27,27,28,28,29,29,64,64]);var c=(e,t,i,n,a,r,c,h)=>{const u=h.bits;let w,b,m,k,_,g,p=0,v=0,x=0,y=0,E=0,R=0,A=0,Z=0,S=0,T=0,O=null;const U=new Uint16Array(16),D=new Uint16Array(16);let I,B,N,C=null;for(p=0;p<=o;p++)U[p]=0;for(v=0;v<n;v++)U[t[i+v]]++;for(E=u,y=o;y>=1&&0===U[y];y--);if(E>y&&(E=y),0===y)return a[r++]=20971520,a[r++]=20971520,h.bits=1,0;for(x=1;x<y&&0===U[x];x++);for(E<x&&(E=x),Z=1,p=1;p<=o;p++)if(Z<<=1,Z-=U[p],Z<0)return-1;if(Z>0&&(0===e||1!==y))return-1;for(D[1]=0,p=1;p<o;p++)D[p+1]=D[p]+U[p];for(v=0;v<n;v++)0!==t[i+v]&&(c[D[t[i+v]]++]=v);if(0===e?(O=C=c,g=20):1===e?(O=s,C=l,g=257):(O=d,C=f,g=0),T=0,v=0,p=x,_=r,R=E,A=0,m=-1,S=1<<E,k=S-1,1===e&&S>852||2===e&&S>592)return 1;for(;;){I=p-A,c[v]+1<g?(B=0,N=c[v]):c[v]>=g?(B=C[c[v]-g],N=O[c[v]-g]):(B=96,N=0),w=1<<p-A,b=1<<R,x=b;do{b-=w,a[_+(T>>A)+b]=I<<24|B<<16|N|0}while(0!==b);for(w=1<<p-1;T&w;)w>>=1;if(0!==w?(T&=w-1,T+=w):T=0,v++,0==--U[p]){if(p===y)break;p=t[i+c[v]]}if(p>E&&(T&k)!==m){for(0===A&&(A=E),_+=x,R=p-A,Z=1<<R;R+A<y&&(Z-=U[R+A],!(Z<=0));)R++,Z<<=1;if(S+=1<<R,1===e&&S>852||2===e&&S>592)return 1;m=T&k,a[m]=E<<24|R<<16|_-r|0}}return 0!==T&&(a[_+T]=p-A<<24|64<<16|0),h.bits=E,0},h={Z_NO_FLUSH:0,Z_PARTIAL_FLUSH:1,Z_SYNC_FLUSH:2,Z_FULL_FLUSH:3,Z_FINISH:4,Z_BLOCK:5,Z_TREES:6,Z_OK:0,Z_STREAM_END:1,Z_NEED_DICT:2,Z_ERRNO:-1,Z_STREAM_ERROR:-2,Z_DATA_ERROR:-3,Z_MEM_ERROR:-4,Z_BUF_ERROR:-5,Z_NO_COMPRESSION:0,Z_BEST_SPEED:1,Z_BEST_COMPRESSION:9,Z_DEFAULT_COMPRESSION:-1,Z_FILTERED:1,Z_HUFFMAN_ONLY:2,Z_RLE:3,Z_FIXED:4,Z_DEFAULT_STRATEGY:0,Z_BINARY:0,Z_TEXT:1,Z_UNKNOWN:2,Z_DEFLATED:8};const{Z_FINISH:u,Z_BLOCK:w,Z_TREES:b,Z_OK:m,Z_STREAM_END:k,Z_NEED_DICT:_,Z_STREAM_ERROR:g,Z_DATA_ERROR:p,Z_MEM_ERROR:v,Z_BUF_ERROR:x,Z_DEFLATED:y}=h,E=16180,R=16190,A=16191,Z=16192,S=16194,T=16199,O=16200,U=16206,D=16209,I=e=>(e>>>24&255)+(e>>>8&65280)+((65280&e)<<8)+((255&e)<<24);function B(){this.strm=null,this.mode=0,this.last=!1,this.wrap=0,this.havedict=!1,this.flags=0,this.dmax=0,this.check=0,this.total=0,this.head=null,this.wbits=0,this.wsize=0,this.whave=0,this.wnext=0,this.window=null,this.hold=0,this.bits=0,this.length=0,this.offset=0,this.extra=0,this.lencode=null,this.distcode=null,this.lenbits=0,this.distbits=0,this.ncode=0,this.nlen=0,this.ndist=0,this.have=0,this.next=null,this.lens=new Uint16Array(320),this.work=new Uint16Array(288),this.lendyn=null,this.distdyn=null,this.sane=0,this.back=0,this.was=0}const N=e=>{if(!e)return 1;const t=e.state;return!t||t.strm!==e||t.mode<E||t.mode>16211?1:0},C=e=>{if(N(e))return g;const t=e.state;return e.total_in=e.total_out=t.total=0,e.msg="",t.wrap&&(e.adler=1&t.wrap),t.mode=E,t.last=0,t.havedict=0,t.flags=-1,t.dmax=32768,t.head=null,t.hold=0,t.bits=0,t.lencode=t.lendyn=new Int32Array(852),t.distcode=t.distdyn=new Int32Array(592),t.sane=1,t.back=-1,m},z=e=>{if(N(e))return g;const t=e.state;return t.wsize=0,t.whave=0,t.wnext=0,C(e)},F=(e,t)=>{let i;if(N(e))return g;const n=e.state;return t<0?(i=0,t=-t):(i=5+(t>>4),t<48&&(t&=15)),t&&(t<8||t>15)?g:(null!==n.window&&n.wbits!==t&&(n.window=null),n.wrap=i,n.wbits=t,z(e))},L=(e,t)=>{if(!e)return g;const i=new B;e.state=i,i.strm=e,i.window=null,i.mode=E;const n=F(e,t);return n!==m&&(e.state=null),n};let M,H,j=!0;const K=e=>{if(j){M=new Int32Array(512),H=new Int32Array(32);let t=0;for(;t<144;)e.lens[t++]=8;for(;t<256;)e.lens[t++]=9;for(;t<280;)e.lens[t++]=7;for(;t<288;)e.lens[t++]=8;for(c(1,e.lens,0,288,M,0,e.work,{bits:9}),t=0;t<32;)e.lens[t++]=5;c(2,e.lens,0,32,H,0,e.work,{bits:5}),j=!1}e.lencode=M,e.lenbits=9,e.distcode=H,e.distbits=5},P=(e,t,i,n)=>{let a;const r=e.state;return null===r.window&&(r.wsize=1<<r.wbits,r.wnext=0,r.whave=0,r.window=new Uint8Array(r.wsize)),n>=r.wsize?(r.window.set(t.subarray(i-r.wsize,i),0),r.wnext=0,r.whave=r.wsize):(a=r.wsize-r.wnext,a>n&&(a=n),r.window.set(t.subarray(i-n,i-n+a),r.wnext),(n-=a)?(r.window.set(t.subarray(i-n,i),0),r.wnext=n,r.whave=r.wsize):(r.wnext+=a,r.wnext===r.wsize&&(r.wnext=0),r.whave<r.wsize&&(r.whave+=a))),0};var Y={inflateReset:z,inflateReset2:F,inflateResetKeep:C,inflateInit:e=>L(e,15),inflateInit2:L,inflate:(e,i)=>{let a,o,s,l,d,f,h,B,C,z,F,L,M,H,j,Y,G,X,W,q,J,Q,V=0;const $=new Uint8Array(4);let ee,te;const ie=new Uint8Array([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]);if(N(e)||!e.output||!e.input&&0!==e.avail_in)return g;a=e.state,a.mode===A&&(a.mode=Z),d=e.next_out,s=e.output,h=e.avail_out,l=e.next_in,o=e.input,f=e.avail_in,B=a.hold,C=a.bits,z=f,F=h,Q=m;e:for(;;)switch(a.mode){case E:if(0===a.wrap){a.mode=Z;break}for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(2&a.wrap&&35615===B){0===a.wbits&&(a.wbits=15),a.check=0,$[0]=255&B,$[1]=B>>>8&255,a.check=n(a.check,$,2,0),B=0,C=0,a.mode=16181;break}if(a.head&&(a.head.done=!1),!(1&a.wrap)||(((255&B)<<8)+(B>>8))%31){e.msg="incorrect header check",a.mode=D;break}if((15&B)!==y){e.msg="unknown compression method",a.mode=D;break}if(B>>>=4,C-=4,J=8+(15&B),0===a.wbits&&(a.wbits=J),J>15||J>a.wbits){e.msg="invalid window size",a.mode=D;break}a.dmax=1<<a.wbits,a.flags=0,e.adler=a.check=1,a.mode=512&B?16189:A,B=0,C=0;break;case 16181:for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(a.flags=B,(255&a.flags)!==y){e.msg="unknown compression method",a.mode=D;break}if(57344&a.flags){e.msg="unknown header flags set",a.mode=D;break}a.head&&(a.head.text=B>>8&1),512&a.flags&&4&a.wrap&&($[0]=255&B,$[1]=B>>>8&255,a.check=n(a.check,$,2,0)),B=0,C=0,a.mode=16182;case 16182:for(;C<32;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.head&&(a.head.time=B),512&a.flags&&4&a.wrap&&($[0]=255&B,$[1]=B>>>8&255,$[2]=B>>>16&255,$[3]=B>>>24&255,a.check=n(a.check,$,4,0)),B=0,C=0,a.mode=16183;case 16183:for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.head&&(a.head.xflags=255&B,a.head.os=B>>8),512&a.flags&&4&a.wrap&&($[0]=255&B,$[1]=B>>>8&255,a.check=n(a.check,$,2,0)),B=0,C=0,a.mode=16184;case 16184:if(1024&a.flags){for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.length=B,a.head&&(a.head.extra_len=B),512&a.flags&&4&a.wrap&&($[0]=255&B,$[1]=B>>>8&255,a.check=n(a.check,$,2,0)),B=0,C=0}else a.head&&(a.head.extra=null);a.mode=16185;case 16185:if(1024&a.flags&&(L=a.length,L>f&&(L=f),L&&(a.head&&(J=a.head.extra_len-a.length,a.head.extra||(a.head.extra=new Uint8Array(a.head.extra_len)),a.head.extra.set(o.subarray(l,l+L),J)),512&a.flags&&4&a.wrap&&(a.check=n(a.check,o,L,l)),f-=L,l+=L,a.length-=L),a.length))break e;a.length=0,a.mode=16186;case 16186:if(2048&a.flags){if(0===f)break e;L=0;do{J=o[l+L++],a.head&&J&&a.length<65536&&(a.head.name+=String.fromCharCode(J))}while(J&&L<f);if(512&a.flags&&4&a.wrap&&(a.check=n(a.check,o,L,l)),f-=L,l+=L,J)break e}else a.head&&(a.head.name=null);a.length=0,a.mode=16187;case 16187:if(4096&a.flags){if(0===f)break e;L=0;do{J=o[l+L++],a.head&&J&&a.length<65536&&(a.head.comment+=String.fromCharCode(J))}while(J&&L<f);if(512&a.flags&&4&a.wrap&&(a.check=n(a.check,o,L,l)),f-=L,l+=L,J)break e}else a.head&&(a.head.comment=null);a.mode=16188;case 16188:if(512&a.flags){for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(4&a.wrap&&B!==(65535&a.check)){e.msg="header crc mismatch",a.mode=D;break}B=0,C=0}a.head&&(a.head.hcrc=a.flags>>9&1,a.head.done=!0),e.adler=a.check=0,a.mode=A;break;case 16189:for(;C<32;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}e.adler=a.check=I(B),B=0,C=0,a.mode=R;case R:if(0===a.havedict)return e.next_out=d,e.avail_out=h,e.next_in=l,e.avail_in=f,a.hold=B,a.bits=C,_;e.adler=a.check=1,a.mode=A;case A:if(i===w||i===b)break e;case Z:if(a.last){B>>>=7&C,C-=7&C,a.mode=U;break}for(;C<3;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}switch(a.last=1&B,B>>>=1,C-=1,3&B){case 0:a.mode=16193;break;case 1:if(K(a),a.mode=T,i===b){B>>>=2,C-=2;break e}break;case 2:a.mode=16196;break;case 3:e.msg="invalid block type",a.mode=D}B>>>=2,C-=2;break;case 16193:for(B>>>=7&C,C-=7&C;C<32;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if((65535&B)!=(B>>>16^65535)){e.msg="invalid stored block lengths",a.mode=D;break}if(a.length=65535&B,B=0,C=0,a.mode=S,i===b)break e;case S:a.mode=16195;case 16195:if(L=a.length,L){if(L>f&&(L=f),L>h&&(L=h),0===L)break e;s.set(o.subarray(l,l+L),d),f-=L,l+=L,h-=L,d+=L,a.length-=L;break}a.mode=A;break;case 16196:for(;C<14;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(a.nlen=257+(31&B),B>>>=5,C-=5,a.ndist=1+(31&B),B>>>=5,C-=5,a.ncode=4+(15&B),B>>>=4,C-=4,a.nlen>286||a.ndist>30){e.msg="too many length or distance symbols",a.mode=D;break}a.have=0,a.mode=16197;case 16197:for(;a.have<a.ncode;){for(;C<3;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.lens[ie[a.have++]]=7&B,B>>>=3,C-=3}for(;a.have<19;)a.lens[ie[a.have++]]=0;if(a.lencode=a.lendyn,a.lenbits=7,ee={bits:a.lenbits},Q=c(0,a.lens,0,19,a.lencode,0,a.work,ee),a.lenbits=ee.bits,Q){e.msg="invalid code lengths set",a.mode=D;break}a.have=0,a.mode=16198;case 16198:for(;a.have<a.nlen+a.ndist;){for(;V=a.lencode[B&(1<<a.lenbits)-1],j=V>>>24,Y=V>>>16&255,G=65535&V,!(j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(G<16)B>>>=j,C-=j,a.lens[a.have++]=G;else{if(16===G){for(te=j+2;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(B>>>=j,C-=j,0===a.have){e.msg="invalid bit length repeat",a.mode=D;break}J=a.lens[a.have-1],L=3+(3&B),B>>>=2,C-=2}else if(17===G){for(te=j+3;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}B>>>=j,C-=j,J=0,L=3+(7&B),B>>>=3,C-=3}else{for(te=j+7;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}B>>>=j,C-=j,J=0,L=11+(127&B),B>>>=7,C-=7}if(a.have+L>a.nlen+a.ndist){e.msg="invalid bit length repeat",a.mode=D;break}for(;L--;)a.lens[a.have++]=J}}if(a.mode===D)break;if(0===a.lens[256]){e.msg="invalid code -- missing end-of-block",a.mode=D;break}if(a.lenbits=9,ee={bits:a.lenbits},Q=c(1,a.lens,0,a.nlen,a.lencode,0,a.work,ee),a.lenbits=ee.bits,Q){e.msg="invalid literal/lengths set",a.mode=D;break}if(a.distbits=6,a.distcode=a.distdyn,ee={bits:a.distbits},Q=c(2,a.lens,a.nlen,a.ndist,a.distcode,0,a.work,ee),a.distbits=ee.bits,Q){e.msg="invalid distances set",a.mode=D;break}if(a.mode=T,i===b)break e;case T:a.mode=O;case O:if(f>=6&&h>=258){e.next_out=d,e.avail_out=h,e.next_in=l,e.avail_in=f,a.hold=B,a.bits=C,r(e,F),d=e.next_out,s=e.output,h=e.avail_out,l=e.next_in,o=e.input,f=e.avail_in,B=a.hold,C=a.bits,a.mode===A&&(a.back=-1);break}for(a.back=0;V=a.lencode[B&(1<<a.lenbits)-1],j=V>>>24,Y=V>>>16&255,G=65535&V,!(j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(Y&&0==(240&Y)){for(X=j,W=Y,q=G;V=a.lencode[q+((B&(1<<X+W)-1)>>X)],j=V>>>24,Y=V>>>16&255,G=65535&V,!(X+j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}B>>>=X,C-=X,a.back+=X}if(B>>>=j,C-=j,a.back+=j,a.length=G,0===Y){a.mode=16205;break}if(32&Y){a.back=-1,a.mode=A;break}if(64&Y){e.msg="invalid literal/length code",a.mode=D;break}a.extra=15&Y,a.mode=16201;case 16201:if(a.extra){for(te=a.extra;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.length+=B&(1<<a.extra)-1,B>>>=a.extra,C-=a.extra,a.back+=a.extra}a.was=a.length,a.mode=16202;case 16202:for(;V=a.distcode[B&(1<<a.distbits)-1],j=V>>>24,Y=V>>>16&255,G=65535&V,!(j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(0==(240&Y)){for(X=j,W=Y,q=G;V=a.distcode[q+((B&(1<<X+W)-1)>>X)],j=V>>>24,Y=V>>>16&255,G=65535&V,!(X+j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}B>>>=X,C-=X,a.back+=X}if(B>>>=j,C-=j,a.back+=j,64&Y){e.msg="invalid distance code",a.mode=D;break}a.offset=G,a.extra=15&Y,a.mode=16203;case 16203:if(a.extra){for(te=a.extra;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.offset+=B&(1<<a.extra)-1,B>>>=a.extra,C-=a.extra,a.back+=a.extra}if(a.offset>a.dmax){e.msg="invalid distance too far back",a.mode=D;break}a.mode=16204;case 16204:if(0===h)break e;if(L=F-h,a.offset>L){if(L=a.offset-L,L>a.whave&&a.sane){e.msg="invalid distance too far back",a.mode=D;break}L>a.wnext?(L-=a.wnext,M=a.wsize-L):M=a.wnext-L,L>a.length&&(L=a.length),H=a.window}else H=s,M=d-a.offset,L=a.length;L>h&&(L=h),h-=L,a.length-=L;do{s[d++]=H[M++]}while(--L);0===a.length&&(a.mode=O);break;case 16205:if(0===h)break e;s[d++]=a.length,h--,a.mode=O;break;case U:if(a.wrap){for(;C<32;){if(0===f)break e;f--,B|=o[l++]<<C,C+=8}if(F-=h,e.total_out+=F,a.total+=F,4&a.wrap&&F&&(e.adler=a.check=a.flags?n(a.check,s,F,d-F):t(a.check,s,F,d-F)),F=h,4&a.wrap&&(a.flags?B:I(B))!==a.check){e.msg="incorrect data check",a.mode=D;break}B=0,C=0}a.mode=16207;case 16207:if(a.wrap&&a.flags){for(;C<32;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(4&a.wrap&&B!==(4294967295&a.total)){e.msg="incorrect length check",a.mode=D;break}B=0,C=0}a.mode=16208;case 16208:Q=k;break e;case D:Q=p;break e;case 16210:return v;default:return g}return e.next_out=d,e.avail_out=h,e.next_in=l,e.avail_in=f,a.hold=B,a.bits=C,(a.wsize||F!==e.avail_out&&a.mode<D&&(a.mode<U||i!==u))&&P(e,e.output,e.next_out,F-e.avail_out),z-=e.avail_in,F-=e.avail_out,e.total_in+=z,e.total_out+=F,a.total+=F,4&a.wrap&&F&&(e.adler=a.check=a.flags?n(a.check,s,F,e.next_out-F):t(a.check,s,F,e.next_out-F)),e.data_type=a.bits+(a.last?64:0)+(a.mode===A?128:0)+(a.mode===T||a.mode===S?256:0),(0===z&&0===F||i===u)&&Q===m&&(Q=x),Q},inflateEnd:e=>{if(N(e))return g;let t=e.state;return t.window&&(t.window=null),e.state=null,m},inflateGetHeader:(e,t)=>{if(N(e))return g;const i=e.state;return 0==(2&i.wrap)?g:(i.head=t,t.done=!1,m)},inflateSetDictionary:(e,i)=>{const n=i.length;let a,r,o;return N(e)?g:(a=e.state,0!==a.wrap&&a.mode!==R?g:a.mode===R&&(r=1,r=t(r,i,n,0),r!==a.check)?p:(o=P(e,i,n,n),o?(a.mode=16210,v):(a.havedict=1,m)))},inflateInfo:"pako inflate (from Nodeca project)"};const G=(e,t)=>Object.prototype.hasOwnProperty.call(e,t);var X=function(e){const t=Array.prototype.slice.call(arguments,1);for(;t.length;){const i=t.shift();if(i){if("object"!=typeof i)throw new TypeError(i+"must be non-object");for(const t in i)G(i,t)&&(e[t]=i[t])}}return e},W=e=>{let t=0;for(let i=0,n=e.length;i<n;i++)t+=e[i].length;const i=new Uint8Array(t);for(let t=0,n=0,a=e.length;t<a;t++){let a=e[t];i.set(a,n),n+=a.length}return i};let q=!0;try{String.fromCharCode.apply(null,new Uint8Array(1))}catch(e){q=!1}const J=new Uint8Array(256);for(let e=0;e<256;e++)J[e]=e>=252?6:e>=248?5:e>=240?4:e>=224?3:e>=192?2:1;J[254]=J[254]=1;var Q=e=>{if("function"==typeof TextEncoder&&TextEncoder.prototype.encode)return(new TextEncoder).encode(e);let t,i,n,a,r,o=e.length,s=0;for(a=0;a<o;a++)i=e.charCodeAt(a),55296==(64512&i)&&a+1<o&&(n=e.charCodeAt(a+1),56320==(64512&n)&&(i=65536+(i-55296<<10)+(n-56320),a++)),s+=i<128?1:i<2048?2:i<65536?3:4;for(t=new Uint8Array(s),r=0,a=0;r<s;a++)i=e.charCodeAt(a),55296==(64512&i)&&a+1<o&&(n=e.charCodeAt(a+1),56320==(64512&n)&&(i=65536+(i-55296<<10)+(n-56320),a++)),i<128?t[r++]=i:i<2048?(t[r++]=192|i>>>6,t[r++]=128|63&i):i<65536?(t[r++]=224|i>>>12,t[r++]=128|i>>>6&63,t[r++]=128|63&i):(t[r++]=240|i>>>18,t[r++]=128|i>>>12&63,t[r++]=128|i>>>6&63,t[r++]=128|63&i);return t},V=(e,t)=>{const i=t||e.length;if("function"==typeof TextDecoder&&TextDecoder.prototype.decode)return(new TextDecoder).decode(e.subarray(0,t));let n,a;const r=new Array(2*i);for(a=0,n=0;n<i;){let t=e[n++];if(t<128){r[a++]=t;continue}let o=J[t];if(o>4)r[a++]=65533,n+=o-1;else{for(t&=2===o?31:3===o?15:7;o>1&&n<i;)t=t<<6|63&e[n++],o--;o>1?r[a++]=65533:t<65536?r[a++]=t:(t-=65536,r[a++]=55296|t>>10&1023,r[a++]=56320|1023&t)}}return((e,t)=>{if(t<65534&&e.subarray&&q)return String.fromCharCode.apply(null,e.length===t?e:e.subarray(0,t));let i="";for(let n=0;n<t;n++)i+=String.fromCharCode(e[n]);return i})(r,a)},$=(e,t)=>{(t=t||e.length)>e.length&&(t=e.length);let i=t-1;for(;i>=0&&128==(192&e[i]);)i--;return i<0||0===i?t:i+J[e[i]]>t?i:t},ee={2:"need dictionary",1:"stream end",0:"","-1":"file error","-2":"stream error","-3":"data error","-4":"insufficient memory","-5":"buffer error","-6":"incompatible version"};var te=function(){this.input=null,this.next_in=0,this.avail_in=0,this.total_in=0,this.output=null,this.next_out=0,this.avail_out=0,this.total_out=0,this.msg="",this.state=null,this.data_type=2,this.adler=0};var ie=function(){this.text=0,this.time=0,this.xflags=0,this.os=0,this.extra=null,this.extra_len=0,this.name="",this.comment="",this.hcrc=0,this.done=!1};const ne=Object.prototype.toString,{Z_NO_FLUSH:ae,Z_FINISH:re,Z_OK:oe,Z_STREAM_END:se,Z_NEED_DICT:le,Z_STREAM_ERROR:de,Z_DATA_ERROR:fe,Z_MEM_ERROR:ce}=h;function he(e){this.options=X({chunkSize:65536,windowBits:15,to:""},e||{});const t=this.options;t.raw&&t.windowBits>=0&&t.windowBits<16&&(t.windowBits=-t.windowBits,0===t.windowBits&&(t.windowBits=-15)),!(t.windowBits>=0&&t.windowBits<16)||e&&e.windowBits||(t.windowBits+=32),t.windowBits>15&&t.windowBits<48&&0==(15&t.windowBits)&&(t.windowBits|=15),this.err=0,this.msg="",this.ended=!1,this.chunks=[],this.strm=new te,this.strm.avail_out=0;let i=Y.inflateInit2(this.strm,t.windowBits);if(i!==oe)throw new Error(ee[i]);if(this.header=new ie,Y.inflateGetHeader(this.strm,this.header),t.dictionary&&("string"==typeof t.dictionary?t.dictionary=Q(t.dictionary):"[object ArrayBuffer]"===ne.call(t.dictionary)&&(t.dictionary=new Uint8Array(t.dictionary)),t.raw&&(i=Y.inflateSetDictionary(this.strm,t.dictionary),i!==oe)))throw new Error(ee[i])}function ue(e,t){const i=new he(t);if(i.push(e),i.err)throw i.msg||ee[i.err];return i.result}he.prototype.push=function(e,t){const i=this.strm,n=this.options.chunkSize,a=this.options.dictionary;let r,o,s;if(this.ended)return!1;for(o=t===~~t?t:!0===t?re:ae,"[object ArrayBuffer]"===ne.call(e)?i.input=new Uint8Array(e):i.input=e,i.next_in=0,i.avail_in=i.input.length;;){for(0===i.avail_out&&(i.output=new Uint8Array(n),i.next_out=0,i.avail_out=n),r=Y.inflate(i,o),r===le&&a&&(r=Y.inflateSetDictionary(i,a),r===oe?r=Y.inflate(i,o):r===fe&&(r=le));i.avail_in>0&&r===se&&i.state.wrap>0&&0!==e[i.next_in];)Y.inflateReset(i),r=Y.inflate(i,o);switch(r){case de:case fe:case le:case ce:return this.onEnd(r),this.ended=!0,!1}if(s=i.avail_out,i.next_out&&(0===i.avail_out||r===se))if("string"===this.options.to){let e=$(i.output,i.next_out),t=i.next_out-e,a=V(i.output,e);i.next_out=t,i.avail_out=n-t,t&&i.output.set(i.output.subarray(e,e+t),0),this.onData(a)}else this.onData(i.output.length===i.next_out?i.output:i.output.subarray(0,i.next_out));if(r!==oe||0!==s){if(r===se)return r=Y.inflateEnd(this.strm),this.onEnd(r),this.ended=!0,!0;if(0===i.avail_in)break}}return!0},he.prototype.onData=function(e){this.chunks.push(e)},he.prototype.onEnd=function(e){e===oe&&("string"===this.options.to?this.result=this.chunks.join(""):this.result=W(this.chunks)),this.chunks=[],this.err=e,this.msg=this.strm.msg};var we=he,be=ue,me=function(e,t){return(t=t||{}).raw=!0,ue(e,t)},ke=ue,_e=h,ge={Inflate:we,inflate:be,inflateRaw:me,ungzip:ke,constants:_e};e.Inflate=we,e.constants=_e,e.default=ge,e.inflate=be,e.inflateRaw=me,e.ungzip=ke,Object.defineProperty(e,"__esModule",{value:!0})}));
+</script>
+<script>// Hangul document parser and page renderer: HWP 5.0 (binary) and HWPX (OWPML zip).
+// Both formats are read into one model, then drawn as fixed-size pages (A4 etc.)
+// using the document's own page size, margins, column widths and font sizes.
+// Depends on a global `pako` (inflateRaw). No network use.
+var HwpCore = (function () {
+  'use strict';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hex6 = n => '#' + (n & 0xffffff).toString(16).padStart(6, '0');
+  const px = hu => +(hu / 75).toFixed(2); // HWPUNIT (1/7200 in) -> CSS px at 96 dpi
+  const mimeOf = ext => ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' }[String(ext).toLowerCase()] || '');
+  class UserError extends Error {}
+  function inflate(u8) { try { return pako.inflateRaw(u8); } catch (e) { return pako.inflate(u8); } }
+
+  /* ---------- tiny ZIP reader (for HWPX) ---------- */
+  function readZip(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new UserError('압축(zip) 구조를 읽을 수 없어요. 파일이 손상됐을 수 있어요.');
+    const n = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const files = {};
+    const dec = new TextDecoder('utf-8');
+    for (let k = 0; k < n; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      const off = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+      files[name] = { method, csize, off };
+      p += 46 + nl + xl + cl;
+    }
+    return {
+      names: Object.keys(files),
+      has: name => !!files[name],
+      get(name) {
+        const f = files[name]; if (!f) return null;
+        const lnl = dv.getUint16(f.off + 26, true), lxl = dv.getUint16(f.off + 28, true);
+        const start = f.off + 30 + lnl + lxl, raw = u8.subarray(start, start + f.csize);
+        if (f.method === 0) return raw;
+        if (f.method === 8) return pako.inflateRaw(raw);
+        throw new UserError('지원하지 않는 압축 방식이에요.');
+      },
+      text(name) { const b = this.get(name); return b ? dec.decode(b) : null; }
+    };
+  }
+
+  /* ---------- CFB (OLE compound file) reader ---------- */
+  function readCfb(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const ssz = 1 << dv.getUint16(0x1e, true), mssz = 1 << dv.getUint16(0x20, true);
+    const nFat = dv.getUint32(0x2c, true), dirStart = dv.getInt32(0x30, true), cutoff = dv.getUint32(0x38, true);
+    const miniFatStart = dv.getInt32(0x3c, true), difatStart = dv.getInt32(0x44, true);
+    const secOff = s => (s + 1) * ssz;
+    const fatSecs = [];
+    for (let i = 0; i < 109 && fatSecs.length < nFat; i++) fatSecs.push(dv.getUint32(0x4c + i * 4, true));
+    let d = difatStart, guard = 0;
+    while (d >= 0 && d < 0xfffffffa && fatSecs.length < nFat && guard++ < 100000) {
+      const o = secOff(d);
+      for (let i = 0; i < ssz / 4 - 1 && fatSecs.length < nFat; i++) fatSecs.push(dv.getUint32(o + i * 4, true));
+      d = dv.getInt32(o + ssz - 4, true);
+    }
+    const fat = new Int32Array(fatSecs.length * ssz / 4);
+    fatSecs.forEach((s, k) => { const o = secOff(s); for (let i = 0; i < ssz / 4; i++) fat[k * ssz / 4 + i] = o + i * 4 + 4 <= u8.length ? dv.getInt32(o + i * 4, true) : -2; });
+    const chain = (start, table) => { const c = []; let s = start, g = 0; while (s >= 0 && s < table.length && g++ < 4e6) { c.push(s); s = table[s]; } return c; };
+    const readBig = (start, size) => {
+      const out = new Uint8Array(size); let p = 0;
+      for (const s of chain(start, fat)) { const o = secOff(s); const n = Math.min(ssz, size - p); if (n <= 0) break; out.set(u8.subarray(o, o + n), p); p += n; }
+      return out;
+    };
+    const dirBytes = readBig(dirStart, chain(dirStart, fat).length * ssz);
+    const ents = [];
+    const ddv = new DataView(dirBytes.buffer);
+    for (let o = 0; o + 128 <= dirBytes.length; o += 128) {
+      const nl = ddv.getUint16(o + 64, true);
+      let name = ''; for (let i = 0; i < Math.max(0, nl / 2 - 1); i++) name += String.fromCharCode(ddv.getUint16(o + i * 2, true));
+      ents.push({ name, type: dirBytes[o + 66], left: ddv.getInt32(o + 68, true), right: ddv.getInt32(o + 72, true), child: ddv.getInt32(o + 76, true), start: ddv.getInt32(o + 116, true), size: ddv.getUint32(o + 120, true) });
+    }
+    const root = ents[0];
+    let miniFat = new Int32Array(0), miniStream = new Uint8Array(0);
+    if (miniFatStart >= 0 && miniFatStart < 0xfffffffa) {
+      const c = chain(miniFatStart, fat); const b = readBig(miniFatStart, c.length * ssz);
+      miniFat = new Int32Array(b.buffer, 0, b.length / 4);
+      miniStream = readBig(root.start, root.size);
+    }
+    const read = e => {
+      if (e.size < cutoff) {
+        const out = new Uint8Array(e.size); let p = 0;
+        for (const s of chain(e.start, miniFat)) { const n = Math.min(mssz, e.size - p); if (n <= 0) break; out.set(miniStream.subarray(s * mssz, s * mssz + n), p); p += n; }
+        return out;
+      }
+      return readBig(e.start, e.size);
+    };
+    const children = idx => {
+      const res = [], seen = new Set();
+      const walk = i => { if (i < 0 || i >= ents.length || seen.has(i)) return; seen.add(i); walk(ents[i].left); res.push(ents[i]); walk(ents[i].right); };
+      walk(ents[idx].child); return res;
+    };
+    const find = path => {
+      let idx = 0;
+      for (const part of path.split('/').filter(Boolean)) {
+        const c = children(idx).find(e => e.name.toLowerCase() === part.toLowerCase());
+        if (!c) return null; idx = ents.indexOf(c);
+      }
+      return idx;
+    };
+    return {
+      get(path) { const i = find(path); return i == null ? null : read(ents[i]); },
+      list(path) { const i = find(path); return i == null ? [] : children(i).map(e => e.name); }
+    };
+  }
+
+
+
+  /* ================= shared model helpers ================= */
+  // char style: {size, color, bold, italic, underline, strike, sup, sub, font, spacing, ratio}
+  // para style: {align, left, right, indent, before, after, lsType, lsVal}   (margins in HWPUNIT, already halved)
+  // obj: {kind, pos:{inline, wrap, vrel, hrel, valign, halign, voff, hoff, w, h}, ...}
+  const A4 = { w: 59528, h: 84188, ml: 8504, mr: 8504, mt: 5668, mb: 4252, mh: 4252, mf: 4252 };
+  const newSection = () => ({ page: Object.assign({}, A4), paras: [], header: null, footer: null, pageNum: null, cols: 1 });
+
+  function fontStack(name) {
+    const n = String(name || '').replace(/[^\w\s가-힣ㄱ-ㅎ.\-]/g, '').trim();
+    const heavy = /헤드라인|견고딕|견명조|ExtraBold|Heavy|Black|굵은/i.test(n);
+    const serif = /명조|바탕|Batang|Myeongjo|Serif|궁서|신명|Times/i.test(n) && !/고딕|돋움|Gothic/i.test(n);
+    const gen = serif ? '"Noto Serif KR","Nanum Myeongjo","AppleMyungjo",serif' : '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+    return { css: (n ? '"' + n + '",' : '') + gen, heavy, serif };
+  }
+
+  /* ================= HWPX -> model ================= */
+  const kids = (el, name) => el ? Array.from(el.children).filter(c => !name || c.localName === name) : [];
+  const kid = (el, name) => kids(el, name)[0] || null;
+  const desc = (el, name) => el ? Array.from(el.getElementsByTagNameNS('*', name)) : [];
+  const num = (el, a, d = 0) => { const v = el && el.getAttribute(a); return v == null || v === '' || isNaN(+v) ? d : +v; };
+  const mmOf = s => { const m = /([\d.]+)\s*mm/.exec(s || ''); return m ? +m[1] : 0.12; };
+  const LINE_X = { NONE: 0, SOLID: 1, DASH: 2, DOT: 3, DASH_DOT: 4, DASH_DOT_DOT: 5, LONG_DASH: 6, CIRCLE: 7, DOUBLE_SLIM: 8, SLIM_THICK: 9, THICK_SLIM: 10, SLIM_THICK_SLIM: 11 };
+
+  function parseHwpx(u8) {
+    const zip = readZip(u8);
+    const xml = s => { const d = new DOMParser().parseFromString(s, 'application/xml'); if (d.getElementsByTagName('parsererror').length) throw new UserError('문서 XML을 읽지 못했어요.'); return d; };
+    const manifest = {}; let spine = [];
+    const hpfName = zip.names.find(n => /content\.hpf$/i.test(n));
+    if (hpfName) {
+      const d = xml(zip.text(hpfName));
+      for (const it of desc(d, 'item')) manifest[it.getAttribute('id')] = it.getAttribute('href');
+      for (const r of desc(d, 'itemref')) { const h = manifest[r.getAttribute('idref')]; if (h && /section\d*\.xml$/i.test(h)) spine.push(h); }
+    }
+    if (!spine.length) spine = zip.names.filter(n => /^Contents\/section\d+\.xml$/i.test(n)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
+    if (!spine.length) throw new UserError('HWPX 안에서 본문을 찾지 못했어요.');
+
+    const chars = {}, paras = {}, fills = {}, fonts = {};
+    const hdrName = zip.names.find(n => /Contents\/header\.xml$/i.test(n));
+    if (hdrName) {
+      const h = xml(zip.text(hdrName));
+      for (const ff of desc(h, 'fontface')) if ((ff.getAttribute('lang') || '').toUpperCase() === 'HANGUL') for (const f of kids(ff, 'font')) fonts[f.getAttribute('id')] = f.getAttribute('face');
+      for (const c of desc(h, 'charPr')) {
+        const ul = kid(c, 'underline'), so = kid(c, 'strikeout'), fr = kid(c, 'fontRef'), ra = kid(c, 'ratio'), sp = kid(c, 'spacing');
+        const col = c.getAttribute('textColor') || '';
+        chars[c.getAttribute('id')] = {
+          size: num(c, 'height', 1000), color: /^#[0-9a-f]{6}$/i.test(col) ? col.toLowerCase() : '#000000',
+          bold: !!kid(c, 'bold'), italic: !!kid(c, 'italic'),
+          underline: !!ul && !!ul.getAttribute('type') && ul.getAttribute('type') !== 'NONE',
+          strike: !!so && !!so.getAttribute('shape') && !/^(NONE|3D)$/.test(so.getAttribute('shape')),
+          sup: !!kid(c, 'supscript'), sub: !!kid(c, 'subscript'),
+          font: fr ? fonts[fr.getAttribute('hangul')] || '' : '', ratio: num(ra, 'hangul', 100), spacing: num(sp, 'hangul', 0)
+        };
+      }
+      const AL = { JUSTIFY: 'justify', LEFT: 'left', RIGHT: 'right', CENTER: 'center', DISTRIBUTE: 'distribute', DISTRIBUTE_SPACE: 'distribute' };
+      const LS = { PERCENT: 0, FIXED: 1, BETWEEN_LINES: 2, AT_LEAST: 3 };
+      for (const p of desc(h, 'paraPr')) {
+        const a = desc(p, 'align')[0];
+        const sw = desc(p, 'switch')[0];
+        const scope = sw ? (kid(sw, 'default') || kid(sw, 'case')) : p;
+        const m = desc(scope, 'margin')[0] || desc(p, 'margin')[0], ls = desc(scope, 'lineSpacing')[0] || desc(p, 'lineSpacing')[0];
+        const mv = n => num(kid(m, n), 'value', 0) / 2;
+        paras[p.getAttribute('id')] = {
+          align: a ? AL[a.getAttribute('horizontal')] || 'justify' : 'justify',
+          left: mv('left'), right: mv('right'), indent: mv('intent'), before: mv('prev'), after: mv('next'),
+          lsType: ls ? LS[ls.getAttribute('type')] || 0 : 0, lsVal: ls ? num(ls, 'value', 160) : 160
+        };
+      }
+      for (const b of desc(h, 'borderFill')) {
+        const side = n => { const e = kid(b, n); if (!e) return null; return { type: LINE_X[e.getAttribute('type')] || 0, mm: mmOf(e.getAttribute('width')), color: (e.getAttribute('color') || '#000000').toLowerCase() }; };
+        const w = desc(b, 'winBrush')[0], fc = w && w.getAttribute('faceColor');
+        fills[b.getAttribute('id')] = { sides: [side('leftBorder'), side('rightBorder'), side('topBorder'), side('bottomBorder')], bg: fc && /^#[0-9a-f]{6}$/i.test(fc) ? fc.toLowerCase() : null };
+      }
+    }
+    const images = [], notes = [];
+    const binImg = ref => {
+      let href = manifest[ref] || zip.names.find(n => n.startsWith('BinData/' + ref + '.'));
+      if (!href) return { img: -1, ext: '' };
+      if (!zip.has(href) && zip.has('Contents/' + href)) href = 'Contents/' + href;
+      const ext = href.split('.').pop() || '', mime = mimeOf(ext), bytes = zip.get(href);
+      if (!mime || !bytes) return { img: -1, ext };
+      return { img: images.push({ bytes, mime }) - 1, ext };
+    };
+    const REL = { PAPER: 0, PAGE: 1, PARA: 2, COLUMN: 2 }, HA = { LEFT: 0, CENTER: 1, RIGHT: 2, INSIDE: 0, OUTSIDE: 2 }, VA = { TOP: 0, CENTER: 1, BOTTOM: 2, INSIDE: 0, OUTSIDE: 2 };
+    const WRAP = { SQUARE: 0, TOP_AND_BOTTOM: 1, BEHIND_TEXT: 2, IN_FRONT_OF_TEXT: 3 };
+    function posOf(el) {
+      const p = kid(el, 'pos'), sz = kid(el, 'sz') || kid(el, 'curSz');
+      return {
+        inline: !p || p.getAttribute('treatAsChar') === '1', wrap: WRAP[el.getAttribute('textWrap')] ?? 1,
+        vrel: REL[p && p.getAttribute('vertRelTo')] ?? 2, hrel: REL[p && p.getAttribute('horzRelTo')] ?? 2,
+        valign: VA[p && p.getAttribute('vertAlign')] || 0, halign: HA[p && p.getAttribute('horzAlign')] || 0,
+        voff: num(p, 'vertOffset'), hoff: num(p, 'horzOffset'), w: num(sz, 'width'), h: num(sz, 'height')
+      };
+    }
+    function textOf(t, push) {
+      for (const n of t.childNodes) {
+        if (n.nodeType === 3) push(n.nodeValue);
+        else if (n.nodeType === 1) {
+          const ln = n.localName;
+          if (ln === 'lineBreak') push('\n');
+          else if (ln === 'tab') push('\t');
+          else if (ln === 'nbSpace' || ln === 'fwSpace') push(' ');
+          else if (ln === 'hyphen') push('-');
+          else if (ln === 'titleMark' || /^(markpen|insert|delete)/i.test(ln)) continue;
+          else textOf(n, push);
+        }
+      }
+    }
+    const subParas = (sub, sec) => sub ? kids(sub, 'p').map(p => paraOf(p, sec, false)) : [];
+    function paraOf(p, sec, top) {
+      const P = { ps: paras[p.getAttribute('paraPrIDRef')] || {}, runs: [], first: null, last: null, brk: p.getAttribute('pageBreak') === '1', firstCs: null };
+      const segs = desc(kid(p, 'linesegarray'), 'lineseg');
+      if (segs.length) { P.first = num(segs[0], 'vertpos'); P.last = num(segs[segs.length - 1], 'vertpos'); }
+      const obj = o => P.runs.push({ obj: o });
+      const walk = (n, cs) => {
+        const ln = n.localName;
+        if (ln === 't') textOf(n, s => P.runs.push({ s, cs }));
+        else if (ln === 'tbl') obj(tableOf(n, sec));
+        else if (ln === 'pic') { const im = desc(n, 'img')[0]; const r = im ? binImg(im.getAttribute('binaryItemIDRef')) : { img: -1, ext: '' }; obj({ kind: 'pic', pos: posOf(n), img: r.img, ext: r.ext }); }
+        else if (ln === 'equation') { const sc = desc(n, 'script')[0]; obj({ kind: 'eq', pos: posOf(n), script: sc ? sc.textContent : '' }); }
+        else if (ln === 'secPr') {
+          const pp = desc(n, 'pagePr')[0], m = pp && kid(pp, 'margin');
+          if (pp) {
+            let w = num(pp, 'width', A4.w), h = num(pp, 'height', A4.h);
+            if (pp.getAttribute('landscape') === 'NARROWLY' && w < h) [w, h] = [h, w];
+            sec.page = { w, h, ml: num(m, 'left', A4.ml), mr: num(m, 'right', A4.mr), mt: num(m, 'top', A4.mt), mb: num(m, 'bottom', A4.mb), mh: num(m, 'header', A4.mh), mf: num(m, 'footer', A4.mf) };
+          }
+        }
+        else if (ln === 'ctrl') {
+          for (const c of kids(n)) {
+            const cn = c.localName;
+            if (cn === 'colPr') sec.cols = num(c, 'colCount', 1);
+            else if (cn === 'header' && !sec.header) sec.header = subParas(kid(c, 'subList'), sec);
+            else if (cn === 'footer' && !sec.footer) sec.footer = subParas(kid(c, 'subList'), sec);
+            else if (cn === 'pageNum') { const pos = { BOTTOM_CENTER: 5, BOTTOM_LEFT: 4, BOTTOM_RIGHT: 6, TOP_CENTER: 2, TOP_LEFT: 1, TOP_RIGHT: 3, NONE: 0 }[c.getAttribute('pos')] ?? 5; const sc = c.getAttribute('sideChar') || ''; sec.pageNum = { pos, pre: sc ? sc + ' ' : '', suf: sc ? ' ' + sc : '' }; }
+            else if (cn === 'footNote' || cn === 'endNote') { notes.push(subParas(kid(c, 'subList'), sec)); obj({ kind: 'note', n: notes.length, pos: { inline: true } }); }
+          }
+        }
+        else if (ln === 'switch') { const d = kid(n, 'default') || kid(n, 'case'); if (d) for (const c of kids(d)) walk(c, cs); }
+        else if (['rect', 'ellipse', 'polygon', 'arc', 'curve', 'container', 'textart'].includes(ln)) {
+          const items = [];
+          const w2 = el => { for (const c of kids(el)) { if (c.localName === 'drawText') items.push(...subParas(kid(c, 'subList'), sec)); else if (c.localName === 'pic') { const im = desc(c, 'img')[0]; const r = im ? binImg(im.getAttribute('binaryItemIDRef')) : { img: -1 }; items.push({ ps: {}, runs: [{ obj: { kind: 'pic', pos: Object.assign(posOf(c), { inline: true }), img: r.img, ext: r.ext } }] }); } else if (['rect', 'ellipse', 'polygon', 'arc', 'curve', 'container', 'textart'].includes(c.localName)) w2(c); } };
+          w2(n);
+          if (items.length) obj({ kind: 'box', pos: posOf(n), paras: items });
+        }
+      };
+      for (const r of kids(p)) {
+        if (r.localName === 'run') { const cs = chars[r.getAttribute('charPrIDRef')]; if (!P.firstCs) P.firstCs = cs; for (const n of kids(r)) walk(n, cs); }
+        else if (r.localName === 'switch') { const d = kid(r, 'default') || kid(r, 'case'); if (d) for (const n of kids(d, 'run')) { const cs = chars[n.getAttribute('charPrIDRef')]; if (!P.firstCs) P.firstCs = cs; for (const m of kids(n)) walk(m, cs); } }
+      }
+      return P;
+    }
+    function tableOf(t, sec) {
+      const tin = kid(t, 'inMargin');
+      const cells = [];
+      for (const tr of kids(t, 'tr')) for (const tc of kids(tr, 'tc')) {
+        const ad = kid(tc, 'cellAddr'), sp = kid(tc, 'cellSpan'), sz = kid(tc, 'cellSz'), cm = tc.getAttribute('hasMargin') === '1' ? kid(tc, 'cellMargin') : tin, sub = kid(tc, 'subList');
+        cells.push({ col: num(ad, 'colAddr'), row: num(ad, 'rowAddr'), cs: num(sp, 'colSpan', 1) || 1, rs: num(sp, 'rowSpan', 1) || 1, w: num(sz, 'width'), h: num(sz, 'height'),
+          pad: [num(cm, 'left', 510), num(cm, 'right', 510), num(cm, 'top', 141), num(cm, 'bottom', 141)],
+          valign: { TOP: 0, CENTER: 1, BOTTOM: 2 }[sub && sub.getAttribute('vertAlign')] ?? 1, fill: fills[tc.getAttribute('borderFillIDRef')], paras: subParas(sub, sec) });
+      }
+      const cap = kid(t, 'caption');
+      return { kind: 'table', pos: posOf(t), cells, caption: cap ? subParas(kid(cap, 'subList'), sec) : null };
+    }
+    const sections = [];
+    for (const name of spine) {
+      const s = zip.text(name) || zip.text('Contents/' + name.replace(/^\/?/, ''));
+      if (!s) continue;
+      const d = xml(s), sec = newSection();
+      for (const p of kids(d.documentElement, 'p')) sec.paras.push(paraOf(p, sec, true));
+      sections.push(sec);
+    }
+    return { kind: 'HWPX', sections, images, notes };
+  }
+
+  /* ================= HWP 5.0 -> model ================= */
+  const T = { FACE_NAME: 19, BIN_DATA: 18, BORDER_FILL: 20, CHAR_SHAPE: 21, PARA_SHAPE: 25, ID_MAPPINGS: 17, PARA_HEADER: 66, PARA_TEXT: 67, PARA_CHAR_SHAPE: 68, PARA_LINE_SEG: 69, CTRL_HEADER: 71, LIST_HEADER: 72, PAGE_DEF: 73, SHAPE_COMPONENT: 76, TABLE: 77, PICTURE: 85, EQEDIT: 88 };
+  function records(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const out = []; let p = 0;
+    while (p + 4 <= u8.length) {
+      const h = dv.getUint32(p, true); p += 4;
+      let size = h >>> 20; const tag = h & 0x3ff, level = (h >>> 10) & 0x3ff;
+      if (size === 0xfff) { if (p + 4 > u8.length) break; size = dv.getUint32(p, true); p += 4; }
+      out.push({ tag, level, data: u8.subarray(p, p + size), children: [] });
+      p += size;
+    }
+    return out;
+  }
+  function tree(recs) {
+    const root = { level: -1, children: [] }, stack = [root];
+    for (const r of recs) {
+      while (stack.length > 1 && stack[stack.length - 1].level >= r.level) stack.pop();
+      stack[stack.length - 1].children.push(r); stack.push(r);
+    }
+    return root.children;
+  }
+  const dvOf = d => new DataView(d.buffer, d.byteOffset, d.byteLength);
+  const u8at = (d, o) => o < d.length ? d[o] : 0;
+  const i8at = (d, o) => { const v = u8at(d, o); return v > 127 ? v - 256 : v; };
+  const u16 = (d, o) => o + 2 <= d.length ? dvOf(d).getUint16(o, true) : 0;
+  const i16 = (d, o) => o + 2 <= d.length ? dvOf(d).getInt16(o, true) : 0;
+  const u32 = (d, o) => o + 4 <= d.length ? dvOf(d).getUint32(o, true) : 0;
+  const i32 = (d, o) => o + 4 <= d.length ? dvOf(d).getInt32(o, true) : 0;
+  const colorref = v => { const r = v & 255, g = (v >> 8) & 255, b = (v >> 16) & 255; return hex6((r << 16) | (g << 8) | b); };
+  const ctrlId = v => String.fromCharCode((v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
+  const wstr = (d, o) => { const n = u16(d, o); let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(u16(d, o + 2 + i * 2)); return { s, end: o + 2 + n * 2 }; };
+  const BW = [0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0];
+  const ALIGN = ['justify', 'left', 'right', 'center', 'distribute', 'distribute'];
+
+  function parseHwp(u8) {
+    if (/^HWP Docu/.test(new TextDecoder('latin1').decode(u8.subarray(0, 16)))) throw new UserError('한글 97 이전(HWP 3.0) 형식은 아직 열 수 없어요. 한글에서 HWPX나 최신 HWP로 다시 저장하면 열려요.');
+    if (new TextDecoder('latin1').decode(u8.subarray(0, 8)) !== '\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1') throw new UserError('HWP 파일 형식이 아니에요.');
+    const cfb = readCfb(u8);
+    const fh = cfb.get('FileHeader');
+    if (!fh) throw new UserError('HWP 파일 머리말을 찾지 못했어요.');
+    const props = u32(fh, 36);
+    if (props & 2) throw new UserError('암호가 걸린 문서라 열 수 없어요.');
+    const compressed = !!(props & 1);
+    const secNames = cfb.list('BodyText').filter(n => /^Section\d+$/i.test(n)).sort((a, b) => parseInt(a.slice(7)) - parseInt(b.slice(7)));
+    if (!secNames.length) {
+      if ((props & 4) || cfb.list('ViewText').length) throw new UserError('배포용(보기 전용으로 잠근) 문서라 이 뷰어에서는 본문을 풀 수 없어요.');
+      throw new UserError('본문을 찾지 못했어요.');
+    }
+    const stream = path => { const b = cfb.get(path); if (!b) return null; return compressed ? inflate(b) : b; };
+    const di = records(stream('DocInfo') || new Uint8Array(0));
+    const chars = [], paras = [], bins = [], fills = [null], faces = [];
+    let nHangul = Infinity;
+    for (const r of di) {
+      const d = r.data;
+      if (r.tag === T.ID_MAPPINGS) nHangul = i32(d, 4);
+      else if (r.tag === T.FACE_NAME) { if (faces.length < nHangul) faces.push(wstr(d, 1).s); }
+      else if (r.tag === T.CHAR_SHAPE) {
+        const a = u32(d, 46);
+        chars.push({ size: i32(d, 42) || 1000, bold: !!(a & 2), italic: !!(a & 1), underline: ((a >> 2) & 3) === 1, strike: ((a >> 18) & 7) !== 0, sup: !!(a & (1 << 15)), sub: !!(a & (1 << 16)),
+          color: colorref(u32(d, 52)), font: faces[u16(d, 0)] || '', ratio: u8at(d, 14) || 100, spacing: i8at(d, 21) });
+      } else if (r.tag === T.PARA_SHAPE) {
+        const a1 = u32(d, 0); let lsType = a1 & 3, lsVal = i32(d, 24);
+        if (d.length >= 54) { lsType = u32(d, 46) & 31; lsVal = u32(d, 50); }
+        paras.push({ align: ALIGN[(a1 >> 2) & 7] || 'justify', left: i32(d, 4) / 2, right: i32(d, 8) / 2, indent: i32(d, 12) / 2, before: i32(d, 16) / 2, after: i32(d, 20) / 2, lsType, lsVal });
+      } else if (r.tag === T.BIN_DATA) {
+        const a = u16(d, 0), type = a & 15; let id = 0, ext = '';
+        if (type === 1 || type === 2) { id = u16(d, 2); ext = wstr(d, 4).s; }
+        bins.push({ id, ext, comp: (a >> 4) & 3 });
+      } else if (r.tag === T.BORDER_FILL) {
+        const sides = [0, 1, 2, 3].map(k => { const o = 2 + k * 6; return { type: u8at(d, o), mm: BW[u8at(d, o + 1)] || 0.12, color: colorref(u32(d, o + 2)) }; });
+        const ft = u32(d, 32); let bg = null;
+        if (ft & 1) { const c = u32(d, 36); if (c !== 0xffffffff) bg = colorref(c); }
+        fills.push({ sides, bg });
+      }
+    }
+    const images = [], notes = [];
+    const binImg = binId => {
+      const b = bins[binId - 1]; if (!b || !b.id) return { img: -1, ext: b ? b.ext : '' };
+      const mime = mimeOf(b.ext); if (!mime) return { img: -1, ext: b.ext };
+      let raw = cfb.get('BinData/BIN' + b.id.toString(16).toUpperCase().padStart(4, '0') + '.' + b.ext);
+      if (!raw) return { img: -1, ext: b.ext };
+      if (b.comp === 1 || (b.comp === 0 && compressed)) { try { raw = pako.inflateRaw(raw); } catch (e) { /* stored raw */ } }
+      return { img: images.push({ bytes: raw, mime }) - 1, ext: b.ext };
+    };
+    const posOf = d => {
+      const a = u32(d, 4);
+      return { inline: !!(a & 1), vrel: (a >> 3) & 3, valign: (a >> 5) & 7, hrel: (a >> 8) & 3, halign: (a >> 10) & 7, wrap: (a >> 21) & 7,
+        voff: i32(d, 8), hoff: i32(d, 12), w: u32(d, 16), h: u32(d, 20) };
+    };
+    const listParas = (list, sec) => list.filter(r => r.tag === T.PARA_HEADER).map(r => paraOf(r, sec));
+
+    function paraOf(p, sec) {
+      const P = { ps: paras[u16(p.data, 8)] || {}, runs: [], first: null, last: null, brk: !!(u8at(p.data, 11) & 5), firstCs: null };
+      const txt = p.children.find(c => c.tag === T.PARA_TEXT), csr = p.children.find(c => c.tag === T.PARA_CHAR_SHAPE), ls = p.children.find(c => c.tag === T.PARA_LINE_SEG);
+      if (ls && ls.data.length >= 36) { P.first = i32(ls.data, 4); P.last = i32(ls.data, (Math.floor(ls.data.length / 36) - 1) * 36 + 4); }
+      const ctrls = p.children.filter(c => c.tag === T.CTRL_HEADER);
+      const shapes = []; if (csr) for (let o = 0; o + 8 <= csr.data.length; o += 8) shapes.push([u32(csr.data, o), u32(csr.data, o + 4)]);
+      let si = 0;
+      const st = pos => { while (si + 1 < shapes.length && shapes[si + 1][0] <= pos) si++; return shapes.length ? chars[shapes[si][1]] : null; };
+      P.firstCs = st(0);
+      let ci = 0;
+      const push = (s, i) => P.runs.push({ s, cs: st(i) });
+      if (txt) {
+        const d = txt.data, n = d.length >> 1;
+        for (let i = 0; i < n;) {
+          const c = u16(d, i * 2);
+          if (c >= 32) {
+            let j = i; let s = '';
+            while (j < n) { const cc = u16(d, j * 2); if (cc < 32) break; s += String.fromCharCode(cc); j++; if (shapes.length && si + 1 < shapes.length && shapes[si + 1][0] === j) break; }
+            push(s, i); i = j; continue;
+          }
+          if (c === 10) { push('\n', i); i++; continue; }
+          if (c === 13) { i++; continue; }
+          if (c === 0 || c >= 24) { if (c === 24) push('-', i); else if (c === 30 || c === 31) push(' ', i); i++; continue; }
+          if (c === 9) push('\t', i);
+          else if ([1, 2, 3, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23].includes(c)) { const ctrl = ctrls[ci++]; if (ctrl) ctrlOf(ctrl, P, sec, i); }
+          i += 8;
+        }
+      }
+      // controls not referenced from text (rare): still read section-level ones
+      for (; ci < ctrls.length; ci++) ctrlOf(ctrls[ci], P, sec, 0, true);
+      return P;
+    }
+    function ctrlOf(ctrl, P, sec, at, quiet) {
+      const id = ctrlId(u32(ctrl.data, 0));
+      const obj = o => { if (!quiet) P.runs.push({ obj: o, cs: null }); };
+      if (id === 'secd') {
+        const pd = ctrl.children.find(c => c.tag === T.PAGE_DEF);
+        if (pd) { const d = pd.data; let w = u32(d, 0), h = u32(d, 4); if ((u32(d, 36) & 1) && w < h) [w, h] = [h, w];
+          sec.page = { w: w || A4.w, h: h || A4.h, ml: i32(d, 8), mr: i32(d, 12), mt: i32(d, 16), mb: i32(d, 20), mh: i32(d, 24), mf: i32(d, 28) }; }
+      } else if (id === 'cold') sec.cols = (u16(ctrl.data, 4) >> 2) & 0xff || 1;
+      else if (id === 'head') { if (!sec.header) sec.header = listParas(ctrl.children, sec); }
+      else if (id === 'foot') { if (!sec.footer) sec.footer = listParas(ctrl.children, sec); }
+      else if (id === 'pgnp') {
+        const d = ctrl.data, a = u32(d, 4), pre = u16(d, 10), suf = u16(d, 12);
+        sec.pageNum = { pos: (a >> 8) & 15, pre: pre ? String.fromCharCode(pre) : '- ', suf: suf ? String.fromCharCode(suf) : ' -' };
+      }
+      else if (id === 'tbl ') obj(tableOf(ctrl, sec));
+      else if (id === 'gso ') { const o = gsoOf(ctrl, sec); if (o) obj(o); }
+      else if (id === 'eqed') { const eq = ctrl.children.find(c => c.tag === T.EQEDIT); obj({ kind: 'eq', pos: posOf(ctrl.data), script: eq ? wstr(eq.data, 4).s : '' }); }
+      else if (id === 'fn  ' || id === 'en  ') { notes.push(listParas(ctrl.children, sec)); obj({ kind: 'note', n: notes.length, pos: { inline: true } }); }
+    }
+    function gsoOf(ctrl, sec) {
+      const pos = posOf(ctrl.data), items = []; let pics = 0, texts = 0, lastPic = null;
+      const walk = list => {
+        for (let k = 0; k < list.length; k++) {
+          const r = list[k];
+          if (r.tag === T.PICTURE) { const im = binImg(u16(r.data, 71)); lastPic = { kind: 'pic', pos: Object.assign({}, pos, { inline: true }), img: im.img, ext: im.ext }; items.push({ ps: {}, runs: [{ obj: lastPic }] }); pics++; }
+          else if (r.tag === T.LIST_HEADER) {
+            const lv = r.level, group = [];
+            while (k + 1 < list.length && list[k + 1].level === lv && list[k + 1].tag === T.PARA_HEADER) group.push(list[++k]);
+            const ps = listParas(group, sec); if (ps.some(p => p.runs.length)) { items.push(...ps); texts++; }
+          } else if (r.children.length) walk(r.children);
+        }
+      };
+      walk(ctrl.children);
+      if (!items.length) return null;
+      if (pics === 1 && !texts) return Object.assign(lastPic, { pos });
+      return { kind: 'box', pos, paras: items };
+    }
+    function tableOf(ctrl, sec) {
+      const list = ctrl.children, ti = list.findIndex(r => r.tag === T.TABLE);
+      const caption = ti > 0 ? listParas(list.slice(0, ti), sec) : null;
+      const cells = [];
+      for (let k = ti + 1; k < list.length; k++) {
+        const r = list[k]; if (r.tag !== T.LIST_HEADER) continue;
+        const group = []; while (k + 1 < list.length && list[k + 1].tag === T.PARA_HEADER) group.push(list[++k]);
+        const d = r.data;
+        cells.push({ col: u16(d, 8), row: u16(d, 10), cs: u16(d, 12) || 1, rs: u16(d, 14) || 1, w: u32(d, 16), h: u32(d, 20),
+          pad: [u16(d, 24), u16(d, 26), u16(d, 28), u16(d, 30)], valign: (u32(d, 4) >> 5) & 3, fill: fills[u16(d, 32)], paras: listParas(group, sec) });
+      }
+      return { kind: 'table', pos: posOf(ctrl.data), cells, caption: caption && caption.length ? caption : null };
+    }
+    const sections = [];
+    for (const name of secNames) {
+      const s = stream('BodyText/' + name); if (!s) continue;
+      const sec = newSection();
+      if (sections.length) { const prev = sections[sections.length - 1]; sec.page = Object.assign({}, prev.page); }
+      for (const r of tree(records(s))) if (r.tag === T.PARA_HEADER) sec.paras.push(paraOf(r, sec));
+      sections.push(sec);
+    }
+    return { kind: 'HWP', sections, images, notes };
+  }
+
+  /* ================= model -> HTML pages ================= */
+  function render(doc) {
+    const text = [];
+    const rules = new Map();
+    const C = css => { if (!css) return ''; let k = rules.get(css); if (!k) { k = 'k' + rules.size.toString(36); rules.set(css, k); } return ' class="' + k + '"'; };
+    const lineCss = s => {
+      if (!s || !s.type) return '';
+      const w = Math.max(0.6, s.mm * 96 / 25.4);
+      const style = s.type === 1 ? 'solid' : s.type >= 8 && s.type <= 11 ? 'double' : (s.type === 3 || s.type === 7) ? 'dotted' : s.type <= 6 ? 'dashed' : 'solid';
+      return (style === 'double' ? Math.max(3, w) : w).toFixed(2) + 'px ' + style + ' ' + s.color;
+    };
+    const csCss = cs => {
+      if (!cs) return '';
+      const f = fontStack(cs.font);
+      let c = 'font-family:' + f.css.replace(/"/g, "'") + ';font-size:' + px(cs.size) + 'px;';
+      if (cs.color && cs.color !== '#000000') c += 'color:' + cs.color + ';';
+      if (cs.bold || f.heavy) c += 'font-weight:' + (f.heavy ? 800 : 700) + ';';
+      if (cs.italic) c += 'font-style:italic;';
+      const deco = (cs.underline ? 'underline ' : '') + (cs.strike ? 'line-through' : '');
+      if (deco) c += 'text-decoration:' + deco.trim() + ';';
+      const ls = (cs.spacing || 0) / 100 + ((cs.ratio || 100) - 100) / 200;
+      if (Math.abs(ls) > 0.001) c += 'letter-spacing:' + ls.toFixed(3) + 'em;';
+      if (cs.sup || cs.sub) c += 'vertical-align:' + (cs.sup ? 'super' : 'sub') + ';font-size:' + px(cs.size * 0.7) + 'px;';
+      return c;
+    };
+    const psCss = ps => {
+      let c = '';
+      if (ps.align === 'distribute') c += 'text-align:justify;text-align-last:justify;';
+      else if (ps.align) c += 'text-align:' + ps.align + ';';
+      const left = ps.left || 0, ind = ps.indent || 0;
+      const pl = left + (ind < 0 ? -ind : 0);
+      if (pl) c += 'padding-left:' + px(pl) + 'px;';
+      if (ps.right) c += 'padding-right:' + px(ps.right) + 'px;';
+      if (ind) c += 'text-indent:' + px(ind) + 'px;';
+      if (ps.before) c += 'margin-top:' + px(ps.before) + 'px;';
+      if (ps.after) c += 'margin-bottom:' + px(ps.after) + 'px;';
+      const t = ps.lsType || 0, v = ps.lsVal || 160;
+      if (t === 0) c += 'line-height:' + (Math.max(50, v) / 100).toFixed(2) + ';';
+      else if (t === 1 || t === 3) c += 'line-height:' + px(v) + 'px;';
+      else if (t === 2) c += 'line-height:calc(1.2em + ' + px(v) + 'px);';
+      return c;
+    };
+    const imgHtml = (o, w, h) => o.img >= 0
+      ? '<img class="pic" data-img="' + o.img + '" alt="문서 속 그림"' + (w ? ' style="width:' + w + 'px;' + (h ? 'height:' + h + 'px;' : '') + '"' : '') + '>'
+      : '<span class="ph"' + (w ? ' style="width:' + w + 'px;' + (h ? 'height:' + h + 'px;' : '') + '"' : '') + '>그림' + (o.ext ? ' · ' + esc(String(o.ext).toUpperCase()) : '') + '</span>';
+
+    function colWidths(cells) {
+      const n = Math.max(0, ...cells.map(c => c.col + c.cs));
+      const w = new Array(n).fill(0);
+      for (const c of cells) if (c.cs === 1 && c.w > w[c.col]) w[c.col] = c.w;
+      for (let pass = 0; pass < 3; pass++) for (const c of cells) {
+        if (c.cs === 1) continue;
+        let known = 0, unk = []; for (let k = c.col; k < c.col + c.cs; k++) { if (w[k]) known += w[k]; else unk.push(k); }
+        if (unk.length && c.w > known) { const each = (c.w - known) / unk.length; unk.forEach(k => w[k] = each); }
+      }
+      return w.map(x => x || 1000);
+    }
+    function tableHtml(o, ctx) {
+      const cols = colWidths(o.cells);
+      const total = cols.reduce((a, b) => a + b, 0);
+      const byRow = new Map();
+      for (const c of o.cells) { if (!byRow.has(c.row)) byRow.set(c.row, []); byRow.get(c.row).push(c); }
+      let rows = '';
+      for (const r of [...byRow.keys()].sort((a, b) => a - b)) {
+        rows += '<tr>' + byRow.get(r).sort((a, b) => a.col - b.col).map(c => {
+          let st = 'height:' + px(c.h) + 'px;padding:' + c.pad.map((v, i) => px([c.pad[2], c.pad[1], c.pad[3], c.pad[0]][i])).join('px ') + 'px;vertical-align:' + ['top', 'middle', 'bottom'][c.valign] + ';';
+          const f = c.fill;
+          if (f) { ['left', 'right', 'top', 'bottom'].forEach((side, i) => { const l = lineCss(f.sides[i]); st += 'border-' + side + ':' + (l || 'none') + ';'; }); if (f.bg) st += 'background:' + f.bg + ';'; }
+          return '<td' + (c.cs > 1 ? ' colspan="' + c.cs + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + C(st) + '>' + parasHtml(c.paras, { top: false }) + '</td>';
+        }).join('') + '</tr>';
+      }
+      return (o.caption ? '<div class="cap">' + parasHtml(o.caption, { top: false }) + '</div>' : '') +
+        '<table class="t" style="width:' + px(total) + 'px"><colgroup>' + cols.map(w => '<col style="width:' + px(w) + 'px">').join('') + '</colgroup>' + rows + '</table>';
+    }
+    function objInner(o, ctx) {
+      if (o.kind === 'table') return tableHtml(o, ctx);
+      if (o.kind === 'pic') return imgHtml(o, px(o.pos.w), px(o.pos.h));
+      if (o.kind === 'box') return parasHtml(o.paras, { top: false });
+      if (o.kind === 'eq') return '<code class="eq">' + esc(o.script || '수식') + '</code>';
+      return '';
+    }
+    // Decide where an object goes: inline, block in flow, or absolutely on the page.
+    function placeObj(o, ctx, P) {
+      if (o.kind === 'note') return { inline: '<sup class="fn"><a href="#note-' + o.n + '">' + o.n + '</a></sup>' };
+      const p = o.pos || {};
+      const w = px(p.w || 0), h = px(p.h || 0);
+      if (p.inline || !ctx.top) {
+        if (o.kind === 'pic' || o.kind === 'eq') return { inline: objInner(o, ctx) };
+        const sizing = o.kind === 'box' && w ? 'width:' + w + 'px;' + (h ? 'min-height:' + h + 'px;' : '') : '';
+        return p.inline ? { inline: '<span class="ib" style="' + sizing + '">' + objInner(o, ctx) + '</span>' } : { block: '<div class="obj" style="' + sizing + '">' + objInner(o, ctx) + '</div>' };
+      }
+      const pg = ctx.page, bodyW = pg.w - pg.ml - pg.mr, bodyTop = Math.max(0, pg.mt + pg.mh), bodyH = pg.h - bodyTop - pg.mb - pg.mf;
+      const horiz = (base, areaW) => p.halign === 1 ? base + (areaW - p.w) / 2 + p.hoff : p.halign === 2 ? base + areaW - p.w - p.hoff : base + p.hoff;
+      if (p.wrap === 2 || p.wrap === 3) {
+        const x = p.hrel === 0 ? horiz(0, pg.w) : horiz(pg.ml, bodyW);
+        let y;
+        if (p.vrel === 0) y = p.valign === 1 ? (pg.h - p.h) / 2 + p.voff : p.valign === 2 ? pg.h - p.h - p.voff : p.voff;
+        else if (p.vrel === 1) y = p.valign === 1 ? bodyTop + (bodyH - p.h) / 2 + p.voff : p.valign === 2 ? bodyTop + bodyH - p.h - p.voff : bodyTop + p.voff;
+        else y = bodyTop + (P.first || 0) + p.voff;
+        const st = 'left:' + px(x) + 'px;top:' + px(y) + 'px;width:' + w + 'px;' + (o.kind === 'table' ? '' : 'height:' + h + 'px;') + 'z-index:' + (p.wrap === 2 ? 0 : 3) + ';';
+        ctx.abs.push('<div class="abs' + (p.wrap === 2 ? ' behind' : '') + '" style="' + st + '">' + objInner(o, ctx) + '</div>');
+        return {};
+      }
+      // in flow, aligned within the body width
+      const x = Math.max(0, horiz(0, bodyW) - (p.hrel === 0 ? pg.ml : 0));
+      const st = (x ? 'margin-left:' + px(x) + 'px;' : '') + (o.kind !== 'table' && w ? 'width:' + w + 'px;' : '') + (o.kind === 'box' && h ? 'min-height:' + h + 'px;' : '');
+      return { block: '<div class="obj" style="' + st + '">' + objInner(o, ctx) + '</div>' };
+    }
+    function paraHtml(P, ctx) {
+      const fcs = P.firstCs || (P.runs.find(r => r.cs) || {}).cs;
+      const ps = psCss(P.ps || {}) + (fcs ? 'font-size:' + px(fcs.size) + 'px;' : '');
+      let out = '', cur = '', buf = '', bufCs, any = false;
+      const endRun = () => { if (buf) { const c = csCss(bufCs); const b = esc(buf).replace(/\n/g, '<br>').replace(/\t/g, '<span class="tab">\t</span>'); cur += c ? '<span' + C(c) + '>' + b + '</span>' : b; any = true; } buf = ''; };
+      const flush = (cont) => {
+        endRun();
+        if (cur) out += '<p' + C(ps + (cont ? 'margin-top:0;' : '')) + '>' + cur + '</p>';
+        cur = '';
+      };
+      let hadBlock = false;
+      for (const r of P.runs) {
+        if (r.obj) {
+          endRun();
+          const pl = placeObj(r.obj, ctx, P);
+          if (pl.inline) { cur += pl.inline; any = true; }
+          if (pl.block) { flush(hadBlock); out += pl.block; hadBlock = true; any = true; }
+          continue;
+        }
+        if (r.cs !== bufCs) { endRun(); bufCs = r.cs; }
+        buf += r.s; text.push(r.s);
+      }
+      endRun();
+      if (cur) flush(hadBlock);
+      else if (!any) { const c = csCss(P.firstCs); out += '<p' + C(ps) + '><span' + C(c) + '>\u200b</span></p>'; }
+      text.push('\n');
+      return out;
+    }
+    function parasHtml(list, ctx) { return (list || []).map(p => paraHtml(p, ctx)).join(''); }
+
+    const pages = [];
+    let pageNo = 0;
+    for (const sec of doc.sections) {
+      const pg = sec.page;
+      let page = null;
+      const open = () => { page = { pg, sec, body: [], abs: [], no: ++pageNo }; pages.push(page); };
+      open();
+      let prevLast = null;
+      const paginate = sec.cols <= 1;
+      sec.paras.forEach((P, i) => {
+        if (i > 0 && (P.brk || (paginate && P.first != null && prevLast != null && P.first < prevLast && page.body.length))) open();
+        if (P.last != null) prevLast = P.last;
+        page.body.push(paraHtml(P, { top: true, page: pg, abs: page.abs }));
+      });
+    }
+    const html = pages.map(p => {
+      const pg = p.pg, bodyW = pg.w - pg.ml - pg.mr;
+      let hf = '';
+      const area = (paras, top, hgt) => paras && paras.length ? '<div class="hf" style="left:' + px(pg.ml) + 'px;top:' + px(top) + 'px;width:' + px(bodyW) + 'px;height:' + px(Math.max(0, hgt)) + 'px">' + parasHtml(paras, { top: false }) + '</div>' : '';
+      hf += area(p.sec.header, pg.mt, pg.mh);
+      hf += area(p.sec.footer, pg.h - pg.mb - pg.mf, pg.mf);
+      const pn = p.sec.pageNum;
+      if (pn && pn.pos) {
+        const top = pn.pos <= 3 || pn.pos === 7 || pn.pos === 9;
+        const al = [1, 4].includes(pn.pos) ? 'left' : [3, 6].includes(pn.pos) ? 'right' : 'center';
+        const band = Math.max(top ? pg.mh : pg.mf, 1200), y = top ? Math.max(0, pg.mt) : pg.h - Math.max(0, pg.mb) - band;
+        hf += '<div class="pn" style="left:' + px(pg.ml) + 'px;width:' + px(bodyW) + 'px;top:' + px(y) + 'px;height:' + px(band) + 'px;line-height:' + px(band) + 'px;text-align:' + al + '">' + esc(pn.pre + p.no + pn.suf) + '</div>';
+      }
+      return '<div class="page" style="width:' + px(pg.w) + 'px;min-height:' + px(pg.h) + 'px;padding:' + px(Math.max(0, pg.mt + pg.mh)) + 'px ' + px(Math.max(0, pg.mr)) + 'px ' + px(Math.max(0, pg.mb + pg.mf)) + 'px ' + px(Math.max(0, pg.ml)) + 'px">' +
+        '<div class="body">' + p.body.join('') + '</div>' + p.abs.join('') + hf + '</div>';
+    }).join('');
+    let notesHtml = '';
+    if (doc.notes.length) notesHtml = '<div class="page notes" style="width:' + px(doc.sections[0].page.w) + 'px;padding:40px ' + px(doc.sections[0].page.mr) + 'px 40px ' + px(doc.sections[0].page.ml) + 'px"><h2>주석</h2><ol>' + doc.notes.map((n, i) => '<li id="note-' + (i + 1) + '">' + parasHtml(n, { top: false }) + '</li>').join('') + '</ol></div>';
+    const maxW = Math.max(...pages.map(p => px(p.pg.w)), 300);
+    const css = [...rules].map(([v, k]) => '.doc .' + k + '{' + v + '}').join('\n');
+    return { kind: doc.kind, css, html: html + notesHtml, images: doc.images, text: text.join('').replace(/\n{3,}/g, '\n\n'), pageCount: pages.length, pageWidth: maxW };
+  }
+
+  function open(u8, name) {
+    const lower = (name || '').toLowerCase();
+    let doc;
+    if (u8[0] === 0x50 && u8[1] === 0x4b) doc = parseHwpx(u8);
+    else if (u8[0] === 0xd0 && u8[1] === 0xcf) doc = parseHwp(u8);
+    else if (/^HWP Docu/.test(new TextDecoder('latin1').decode(u8.subarray(0, 8)))) doc = parseHwp(u8);
+    else if (/\.hml$/.test(lower) || /^\s*<\?xml/.test(new TextDecoder().decode(u8.subarray(0, 64)))) throw new UserError('HML(XML) 형식은 아직 지원하지 않아요.');
+    else throw new UserError('HWP나 HWPX 파일이 아닌 것 같아요.');
+    return render(doc);
+  }
+  return { open, UserError, _readCfb: readCfb, _records: records, _tree: tree };
+})();
+if (typeof module !== 'undefined') module.exports = HwpCore;
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+// save pages as pictures: in the app (HwpApp bridge), or on the web site build that ships its own fonts (window.__hwpWebFonts)
+const inApp = !!(window.HwpApp && HwpApp.saveImage && HwpApp.font);
+const canSave = inApp || !!window.__hwpWebFonts;
+const fileIn = $('file'), home = $('home'), reader = $('reader'), docEl = $('doc');
+let urls = [], plain = '', fs = 1, pageW = 794, pz = 1, flow = false;
+// fs: size in 텍스트 우선 mode (saved); pz: user zoom on top of fit-to-width in 한 페이지 보기 mode (resets per file)
+try { fs = parseFloat(localStorage.getItem('hwpv-fs')) || 1; } catch (e) {}
+const fitZ = () => Math.min(1.25, Math.max(0.2, ($('docWrap').clientWidth - 16) / pageW));
+function applyZ() {
+  const z = flow ? fs : fitZ() * pz;
+  docEl.style.setProperty('--z', z.toFixed(4));
+  $('zl').textContent = Math.round((flow ? fs : pz) * 100) + '%';
+  docEl.classList.toggle('reflow', flow);
+  $('viewPage').setAttribute('aria-pressed', String(!flow));
+  $('viewText').setAttribute('aria-pressed', String(flow));
+  if (flow) try { localStorage.setItem('hwpv-fs', fs); } catch (e) {}
+}
+let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!reader.hidden) applyZ(); }, 120); });
+const show = which => { for (const id of ['loading', 'err', 'docWrap']) $(id).hidden = id !== which; $('saveBtn').hidden = !canSave || which !== 'docWrap'; };
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); };
+const pick = () => { fileIn.value = ''; fileIn.click(); };
+$('pick').addEventListener('click', pick);
+$('back').addEventListener('click', pick);
+$('errPick').addEventListener('click', pick);
+fileIn.addEventListener('change', () => { if (fileIn.files[0]) openFile(fileIn.files[0]); });
+
+const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+async function openFile(f) {
+  home.hidden = true; reader.hidden = false;
+  $('fname').textContent = f.name;
+  $('loadMsg').textContent = f.name + ' · ' + kb(f.size);
+  show('loading'); closeFind();
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  docEl.innerHTML = '';
+  window.scrollTo(0, 0);
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const buf = new Uint8Array(await f.arrayBuffer());
+    const res = HwpCore.open(buf, f.name);
+    $('docCss').textContent = res.css || '';
+    pageW = res.pageWidth || 794; pz = 1;
+    docEl.innerHTML = res.html || '<p style="color:#777">본문에 글자가 없는 문서예요.</p>';
+    for (const im of docEl.querySelectorAll('img[data-img]')) {
+      const d = res.images[+im.dataset.img]; if (!d) continue;
+      const u = URL.createObjectURL(new Blob([d.bytes], { type: d.mime })); urls.push(u); im.src = u;
+      im.addEventListener('error', () => { const s = document.createElement('span'); s.className = 'ph'; s.textContent = '[그림 표시 안 됨]'; im.replaceWith(s); }, { once: true });
+    }
+    plain = res.text;
+    document.title = f.name + ' · 한글 문서 뷰어';
+    show('docWrap'); applyZ();
+  } catch (e) {
+    console.error(e);
+    $('errMsg').textContent = e instanceof HwpCore.UserError ? e.message : '파일 구조를 읽다가 멈췄어요. 파일이 손상됐거나 아직 모르는 형식일 수 있어요.';
+    show('err');
+  }
+}
+// drag and drop (desktop)
+let dragN = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dragN++; document.body.classList.add('drop'); });
+addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; document.body.classList.remove('drop'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragN = 0; document.body.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+
+// keep the reading point roughly in place when the scale changes
+function rescale(fn) {
+  const r = scrollY / Math.max(1, document.documentElement.scrollHeight);
+  fn(); applyZ();
+  window.scrollTo(0, r * document.documentElement.scrollHeight);
+}
+const steps = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3];
+const stepTo = (v, dir) => dir > 0 ? (steps.find(x => x > v + 0.001) || v) : ([...steps].reverse().find(x => x < v - 0.001) || v);
+$('smaller').addEventListener('click', () => rescale(() => { if (flow) fs = Math.max(0.7, +(fs - 0.1).toFixed(2)); else pz = stepTo(pz, -1); }));
+$('bigger').addEventListener('click', () => rescale(() => { if (flow) fs = Math.min(2.5, +(fs + 0.1).toFixed(2)); else pz = stepTo(pz, 1); }));
+$('zl').addEventListener('click', () => rescale(() => { if (flow) fs = 1; else pz = 1; }));
+const setFlow = v => { if (flow === v) return; window.scrollTo(0, 0); flow = v; applyZ(); toast(flow ? '글만 화면 폭에 맞춰 흘려 보여 줘요' : '원본 쪽 모양으로 보여 줘요'); };
+$('viewPage').addEventListener('click', () => setFlow(false));
+$('viewText').addEventListener('click', () => setFlow(true));
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(plain); toast('본문 글자를 복사했어요'); }
+  catch (e) { toast('복사가 막혀 있어요. 글자를 길게 눌러 선택해 주세요'); }
+});
+
+// find in document
+let hits = [], hi = -1;
+const clearMarks = () => { for (const m of docEl.querySelectorAll('mark')) { const p = m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); } hits = []; hi = -1; };
+function search(q) {
+  clearMarks(); $('cnt').textContent = '';
+  if (!q) return;
+  const ql = q.toLowerCase(), walker = document.createTreeWalker(docEl, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    const t = n.nodeValue, tl = t.toLowerCase(); let i = tl.indexOf(ql); if (i < 0) continue;
+    const frag = document.createDocumentFragment(); let last = 0;
+    while (i >= 0 && hits.length < 2000) { frag.appendChild(document.createTextNode(t.slice(last, i))); const m = document.createElement('mark'); m.textContent = t.slice(i, i + q.length); frag.appendChild(m); hits.push(m); last = i + q.length; i = tl.indexOf(ql, last); }
+    frag.appendChild(document.createTextNode(t.slice(last))); n.parentNode.replaceChild(frag, n);
+  }
+  if (hits.length) go(0); else $('cnt').textContent = '없음';
+}
+function go(k) {
+  if (!hits.length) return;
+  if (hi >= 0) hits[hi].classList.remove('cur');
+  hi = (k + hits.length) % hits.length; hits[hi].classList.add('cur');
+  hits[hi].scrollIntoView({ block: 'center' });
+  $('cnt').textContent = (hi + 1) + ' / ' + hits.length;
+}
+let qTimer;
+$('q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => search($('q').value.trim()), 250); });
+$('find').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (!hits.length || hits[0].textContent.toLowerCase() !== q.toLowerCase()) search(q); else go(hi + 1); });
+$('prev').addEventListener('click', () => go(hi - 1));
+function closeFind() { $('find').classList.remove('on'); $('findBtn').setAttribute('aria-pressed', 'false'); clearMarks(); $('q').value = ''; $('cnt').textContent = ''; }
+$('findBtn').addEventListener('click', () => {
+  if ($('find').classList.contains('on')) closeFind();
+  else { $('find').classList.add('on'); $('findBtn').setAttribute('aria-pressed', 'true'); $('q').focus(); }
+});
+const lic = $('lic');
+$('licBtn').addEventListener('click', () => lic.showModal());
+$('licClose').addEventListener('click', () => lic.close());
+// ---- save pages as PNG pictures (app only: needs HwpApp.font and HwpApp.saveImage) ----
+const xmlEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+let fontCssP = null;
+const b64of = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
+async function fontB64(file) {
+  if (inApp) return HwpApp.font(file);
+  try { const r = await fetch('fonts/' + file); return r.ok ? b64of(new Uint8Array(await r.arrayBuffer())) : ''; } catch (e) { return ''; }
+}
+const fontCss = () => fontCssP || (fontCssP = Promise.resolve().then(() =>
+  [['Noto Sans KR', '400', 'NotoSansKR-Regular'], ['Noto Sans KR', '700 900', 'NotoSansKR-Bold'], ['Noto Serif KR', '400', 'NotoSerifKR-Regular'], ['Noto Serif KR', '700 900', 'NotoSerifKR-Bold']]
+    .map(async ([fam, wt, file]) => { const b = await fontB64(file + '.woff2'); return b ? '@font-face{font-family:"' + fam + '";font-weight:' + wt + ';src:url(data:font/woff2;base64,' + b + ') format("woff2")}' : ''; }))
+  .then(list => Promise.all(list)).then(list => list.join('\n')));
+const blobToData = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+const pages = () => [...docEl.querySelectorAll('.page')];
+function currentPage() {
+  let best = 0, bestV = -1;
+  pages().forEach((pg, i) => { const r = pg.getBoundingClientRect(); const v = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0); if (v > bestV) { bestV = v; best = i; } });
+  return best;
+}
+async function pageToPng(pg) {
+  const box = document.createElement('div');
+  box.className = 'doc' + (flow ? ' reflow' : '');
+  box.style.cssText = 'zoom:1;position:fixed;left:-100000px;top:0;width:' + (flow ? Math.min(880, Math.round($('docWrap').clientWidth / fs)) + 'px' : 'max-content');
+  const c = pg.cloneNode(true);
+  c.style.margin = '0'; c.style.boxShadow = 'none';
+  for (const m of c.querySelectorAll('mark')) m.replaceWith(document.createTextNode(m.textContent));
+  for (const im of c.querySelectorAll('img')) if (im.src.startsWith('blob:')) im.src = await blobToData(await (await fetch(im.src)).blob());
+  box.appendChild(c); document.body.appendChild(box);
+  const w = Math.ceil(c.offsetWidth), h = Math.ceil(c.offsetHeight);
+  box.removeAttribute('style'); box.style.width = w + 'px';
+  const body = new XMLSerializer().serializeToString(box);
+  document.body.removeChild(box);
+  const css = (await fontCss()) + '\n' + $('appCss').textContent + '\n' + $('docCss').textContent;
+  const s = Math.max(1, Math.min(3, 2480 / w));
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.round(w * s) + '" height="' + Math.round(h * s) + '" viewBox="0 0 ' + w + ' ' + h + '"><foreignObject x="0" y="0" width="' + w + '" height="' + h + '">'
+    + '<div xmlns="http://www.w3.org/1999/xhtml" style="margin:0"><style>' + xmlEsc(css) + '</style>' + body + '</div></foreignObject></svg>';
+  // a data: address, not a blob: one: under file:// a blob: picture taints the canvas
+  const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  {
+    const img = new Image(); img.src = url; await img.decode();
+    const cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+    // fonts inside the picture finish loading a moment after it decodes: redraw a small copy until it stops changing
+    const pv = document.createElement('canvas'); pv.width = Math.max(1, Math.round(w / 3)); pv.height = Math.max(1, Math.round(h / 3));
+    const pg2 = pv.getContext('2d', { willReadFrequently: true });
+    const sig = () => { pg2.fillStyle = '#fff'; pg2.fillRect(0, 0, pv.width, pv.height); pg2.drawImage(img, 0, 0, pv.width, pv.height); const d = pg2.getImageData(0, 0, pv.width, pv.height).data; let a = 0; for (let i = 0; i < d.length; i += 4) a = (a * 31 + d[i] + d[i + 1] * 3) >>> 0; return a; };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    await wait(200);
+    for (let last = sig(), same = 0, t = 0; same < 2 && t < 4000; t += 150) { await wait(150); const now = sig(); same = now === last ? same + 1 : 0; last = now; }
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/png').slice('data:image/png;base64,'.length);
+  }
+}
+let saving = false, ready = [];
+// web: sharing needs a fresh tap, so the finished pictures wait in a second sheet
+const readySheet = $('readySheet');
+const canShareFiles = f => !!(navigator.canShare && navigator.share) && (() => { try { return navigator.canShare({ files: f }); } catch (e) { return false; } })();
+function openReady() {
+  $('readySub').textContent = ready.length + '장. ' + (canShareFiles(ready) ? '‘사진에 저장 · 공유’에서 ‘이미지 저장’을 누르면 사진 앱에 들어가요.' : '내려받기 폴더에 PNG로 저장돼요.');
+  $('readyShare').hidden = !canShareFiles(ready);
+  readySheet.showModal();
+}
+$('readyShare').addEventListener('click', async () => {
+  try { await navigator.share({ files: ready }); readySheet.close(); }
+  catch (e) { if (e.name !== 'AbortError') toast('공유하지 못했어요. ‘파일로 내려받기’를 써 주세요'); }
+});
+$('readyDown').addEventListener('click', () => {
+  ready.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 400));
+  readySheet.close(); toast(ready.length > 1 ? ready.length + '장을 내려받아요' : '내려받아요');
+});
+$('readyClose').addEventListener('click', () => readySheet.close());
+async function savePages(list) {
+  if (saving) return; saving = true;
+  const base = ($('fname').textContent || '문서').replace(/\.(hwpx?|hml)$/i, '');
+  let done = 0; ready = [];
+  try {
+    for (const i of list) {
+      toast(list.length > 1 ? '그림으로 만드는 중이에요 ' + (done + 1) + ' / ' + list.length : '그림으로 만드는 중이에요');
+      const name = base + (pages().length > 1 ? '_' + (i + 1) + '쪽' : '') + '.png', png = await pageToPng(pages()[i]);
+      if (inApp) { const err = HwpApp.saveImage(name, png); if (err) { toast(err); return; } }
+      else { const bin = atob(png), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); ready.push(new File([u], name, { type: 'image/png' })); }
+      done++;
+    }
+    if (!inApp) { openReady(); return; }
+    toast(done > 1 ? '사진첩에 ' + done + '장 저장했어요' : '사진첩에 저장했어요');
+  } catch (e) { console.error(e); toast('그림으로 만들지 못했어요'); }
+  finally { saving = false; }
+}
+const sheet = $('saveSheet');
+$('saveBtn').addEventListener('click', () => {
+  const n = pages().length; if (!n) return;
+  $('saveCurN').textContent = (currentPage() + 1) + '쪽';
+  $('saveAllN').textContent = n + '장';
+  $('saveAll').hidden = n < 2;
+  $('saveSub').textContent = inApp ? '사진첩의 ‘한글 문서 뷰어’ 앨범에 PNG로 저장해요.' : 'PNG 그림으로 만들어요. 다 되면 사진에 저장하거나 공유할 수 있어요.';
+  sheet.showModal();
+});
+$('saveCancel').addEventListener('click', () => sheet.close());
+sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
+$('saveCur').addEventListener('click', () => { const i = currentPage(); sheet.close(); savePages([i]); });
+$('saveAll').addEventListener('click', () => { sheet.close(); savePages(pages().map((_, i) => i)); });
+const topBtn = $('top');
+addEventListener('scroll', () => topBtn.classList.toggle('on', scrollY > 900 && !reader.hidden), { passive: true });
+topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+}
+</script>
+<script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>

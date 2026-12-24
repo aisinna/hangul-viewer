@@ -1,0 +1,15 @@
+한글 문서 뷰어 (Hangul Document Viewer)
+Copyright (c) 2026 Joey (aisinna). All rights reserved.
+
+이 저장소의 코드, 화면 디자인, 구성은 Joey(aisinna)의 저작물이에요.
+허락 없이 복사, 수정, 배포할 수 없어요.
+
+아래 포함물은 Joey의 저작물이 아니고 각자의 라이선스를 따라요.
+- web/vendor/pako_inflate.min.js: pako 2.1.0, MIT (web/vendor/pako-LICENSE)
+  및 zlib 라이선스 (web/vendor/zlib-LICENSE)
+- android/app/src/main/assets/fonts/*.woff2: Noto Sans KR, Noto Serif KR,
+  SIL Open Font License 1.1 (android/app/src/main/assets/fonts/OFL.txt)
+- android/gradlew, android/gradlew.bat, android/gradle/wrapper/*: Gradle, Apache License 2.0
+
+본 제품은 한글과컴퓨터의 한/글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
+한글, 한/글, HWP는 한글과컴퓨터의 상표이고, 이 앱은 한글과컴퓨터에서 만든 앱이 아니에요.
